@@ -205,25 +205,35 @@ Do not expose the development server to the public internet.
 ## Try the App
 
 1. Register with a synthetic email and an **8-128 character** password.
-2. Save a private display name, sign out, and sign in again.
+2. Open **Account** to save a private display name, sign out, and sign in again.
 3. Try incorrect credentials to see the error state.
-4. Open **Your groups** to create and rename real groups. Open a group you own
-   and choose **Invite people / sent invitations** to invite a registered email.
+4. Sign-in opens the **Groups** tab. Create a group, or open an existing group.
+   In a group you own, choose **People → Invite people / sent invitations**
+   to invite a registered email or rename the group from **People**.
    Use **Add your name**, then tap your participant to identify yourself; existing
    unlinked names can still be renamed or archived.
-5. On another signed-in account, open **Your groups → Invitations & notifications**.
+5. On another signed-in account, open the **Activity** bottom tab.
    Accept under **Invites**, choosing a group-specific name, or decline. Returning
    to groups refreshes the list. Joined members can add and view bills; group
    management and bill editing/deletion remain owner-only.
 6. The owner can refresh their notification inbox to see the response. Read
    notifications separately from answering invitations. Refresh or reopen the
    inbox for new updates; there is no phone push.
-7. Open a group → **View bills / add bill** to view history. Owners and active members can save a
+7. Groups open directly on **Bills**, with **People** alongside it. Owners and active members can save a
    bill with one payer and selected equal-share participants, then view exact
    backend-calculated shares. Other active accounts receive an in-app notification.
 8. Owners can edit/delete from bill details before the group has any settlement
    history. Demo buttons, synthetic sample groups/bills, and draft-only pages
    have been removed. All bill screens now use authenticated backend APIs.
+
+The bottom tabs provide direct access to **Groups**, **Activity**, and **Account**.
+Activity shows an unread badge. Every signed-in page also has an account menu
+with account access and sign-out, so logout does not require backing out through
+the group and bill screens. Account places sign-out above the profile form.
+Sign-out asks for confirmation and warns about unsaved changes; navigation and
+account shortcuts are disabled during writes. Bill form leave/retry protections
+remain in place. The bottom tabs appear on the main screens, not inside bill
+forms and details.
 
 Postman endpoints:
 
@@ -368,8 +378,8 @@ There is no push, email, WebSocket, cancellation notification, or notification
 expiry/deletion. Existing invitations are not backfilled; pending ones remain
 available through `GET /invitations`. Notification behavior has not been tested.
 
-The signed-in **Your groups** screen includes **Invitations & notifications**,
-with an unread badge, notification history, an unread filter for loaded pages,
+The signed-in **Activity** bottom tab contains notifications and invitations,
+with an unread badge on the navigation bar, history, an unread filter for loaded pages,
 and **Load older notifications** pagination. The **Invites** tab loads pending
 invitations independently of notification history, including older invitations
 created before notifications were introduced. Acceptance/decline and mark-as-read
@@ -457,7 +467,8 @@ version checks and settlement-lock controls.
 
 ### Mobile Bill Workflow
 
-Open **Your groups → a group → View bills / add bill**. History and details come
+Open **Groups → a group** to see **Bills**, or switch to **People** to manage
+participants without opening another group page. History and details come
 from the backend. Owners can create, edit, and delete; active accepted members
 can create and read bills, but cannot edit/delete even their own submissions.
 The form uses participant IDs, distinguishes duplicate names
@@ -476,6 +487,18 @@ The demo navigation, prototype data, sample details and preview-only draft
 pages have been removed. Obsolete demo-only widget checks/navigation assertions
 were removed alongside them; no new tests were added and none were run.
 Balances/settlements mobile screens and sharing remain pending.
+
+### Mobile UI Organization
+
+The signed-in app shell owns the group-list and inbox controllers and refreshes
+them on tab selection or app resume. Tab state is retained while moving between
+Groups, Activity, and Account. Each group workspace owns its bill and participant
+management controllers; bill history and people management are separate widgets.
+Forms and bill details reuse the existing controllers and authenticated API layer.
+The old managed-group and standalone bills wrapper screens have been removed,
+and shared request/loading/error UI now lives with the other shared widgets.
+No navigation tests were added or run for this redesign; existing auth navigation
+expectations were adjusted for the Groups landing tab and sign-out confirmation.
 
 ### Balances and Settlements API
 

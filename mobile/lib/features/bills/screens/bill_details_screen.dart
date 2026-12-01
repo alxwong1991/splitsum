@@ -5,7 +5,7 @@ import '../../../shared/widgets/content_card.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/person_row.dart';
 import '../../../shared/widgets/section_title.dart';
-import '../../groups/widgets/groups_status.dart';
+import '../../../shared/widgets/request_status.dart';
 import '../models/bill.dart';
 import '../state/bills_controller.dart';
 import '../widgets/bill_summary_card.dart';
@@ -100,6 +100,7 @@ class _BillDetailsScreenState extends State<BillDetailsScreen>
         canPop: !controller.busy,
         child: AppPage(
           title: 'Bill details',
+          navigationLocked: controller.busy,
           actions: [
             IconButton(
               tooltip: 'Refresh bill',
@@ -108,7 +109,7 @@ class _BillDetailsScreenState extends State<BillDetailsScreen>
             ),
           ],
           children: [
-            GroupsStatus(
+            RequestStatus(
               loading: controller.loading,
               busy: controller.busy,
               error: controller.error,

@@ -5,7 +5,7 @@ import '../../../shared/widgets/content_card.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../../shared/widgets/section_title.dart';
-import '../../groups/widgets/groups_status.dart';
+import '../../../shared/widgets/request_status.dart';
 import '../models/bill.dart';
 import '../state/bill_editor_controller.dart';
 import '../state/bills_controller.dart';
@@ -195,6 +195,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
         },
         child: AppPage(
           title: editing ? 'Edit bill' : 'Add bill',
+          navigationLocked: _editor.busy || controller.loading,
           children: [
             PageHeader(
               title: editing
@@ -271,7 +272,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
                   'The backend calculates exact shares in cents when you save.',
             ),
             const SizedBox(height: 16),
-            GroupsStatus(
+            RequestStatus(
               loading: controller.loading,
               busy: _editor.busy,
               error: _editor.awaitingRetry

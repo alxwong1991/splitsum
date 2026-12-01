@@ -10,6 +10,7 @@ import 'features/auth/data/auth_api.dart';
 import 'features/auth/screens/auth_gate.dart';
 import 'features/auth/state/session_controller.dart';
 import 'features/auth/state/session_scope.dart';
+import 'features/account/screens/account_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -75,6 +76,11 @@ class _MyAppState extends State<MyApp> {
               theme: AppTheme.light,
               darkTheme: AppTheme.dark,
               themeMode: mode,
+              routes: {
+                '/account': (_) => _session.account == null
+                    ? AuthGate(session: _session)
+                    : const AccountScreen(),
+              },
               home: AuthGate(session: _session),
             ),
           ),

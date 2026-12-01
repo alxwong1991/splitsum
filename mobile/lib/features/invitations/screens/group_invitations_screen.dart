@@ -6,7 +6,7 @@ import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../../shared/widgets/section_title.dart';
 import '../../auth/state/session_scope.dart';
-import '../../groups/widgets/groups_status.dart';
+import '../../../shared/widgets/request_status.dart';
 import '../models/invitation.dart';
 import '../state/group_invitations_controller.dart';
 
@@ -105,6 +105,7 @@ class _GroupInvitationsScreenState extends State<GroupInvitationsScreen>
         canPop: !controller.busy,
         child: AppPage(
           title: 'Group invitations',
+          navigationLocked: controller.busy,
           actions: [
             IconButton(
               tooltip: 'Refresh invitations',
@@ -163,7 +164,7 @@ class _GroupInvitationsScreenState extends State<GroupInvitationsScreen>
               label: const Text('Send invitation'),
             ),
             const SizedBox(height: 12),
-            GroupsStatus(
+            RequestStatus(
               loading: controller.loading,
               busy: controller.busy,
               error: controller.error,

@@ -277,12 +277,14 @@ void main() {
     await tester.enterText(find.byType(TextFormField).at(1), 'abcdefgh');
     await tester.enterText(find.byType(TextFormField).at(2), 'abcdefgh');
     await tap(tester, 'Create account');
+    await tap(tester, 'Account');
     expect(find.text('Your account'), findsOneWidget);
     expect(find.text('Friday Dinner'), findsNothing);
     await tester.enterText(find.byType(TextFormField), 'Alex');
     await tap(tester, 'Save display name');
     expect(find.text('Hello, Alex.'), findsOneWidget);
     expect(find.text('Display name saved.'), findsOneWidget);
+    await tap(tester, 'Sign out');
     await tap(tester, 'Sign out');
     expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('Your account'), findsNothing);
@@ -356,7 +358,7 @@ void main() {
     });
     await tester.pumpWidget(MyApp(session: session));
     await tester.pumpAndSettle();
-    expect(find.text('Your account'), findsOneWidget);
+    expect(find.text('Your groups'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(
@@ -385,6 +387,7 @@ void main() {
     });
     await tester.pumpWidget(MyApp(session: session));
     await tester.pumpAndSettle();
+    await tap(tester, 'Account');
     expect(find.text('Your account'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await session.signOut();

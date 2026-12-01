@@ -5,48 +5,29 @@ import '../../../shared/widgets/content_card.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../groups/widgets/group_name_dialog.dart';
-import '../../groups/widgets/groups_status.dart';
-import '../../bills/screens/bills_screen.dart';
+import '../../../shared/widgets/request_status.dart';
+import '../../groups/screens/group_screen.dart';
 import '../../invitations/models/invitation.dart';
 import '../models/app_notification.dart';
 import '../state/notifications_controller.dart';
 
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key, required this.controller});
+  const NotificationsScreen({
+    super.key,
+    required this.controller,
+    required this.onAccount,
+  });
   final NotificationsController controller;
+  final VoidCallback onAccount;
 
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
-class _NotificationsScreenState extends State<NotificationsScreen>
-    with WidgetsBindingObserver {
+class _NotificationsScreenState extends State<NotificationsScreen> {
   bool _invitations = false;
   bool _unreadOnly = false;
   NotificationsController get controller => widget.controller;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) controller.load();
-    });
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        ModalRoute.of(context)?.isCurrent == true) {
-      controller.load();
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
 
   Future<void> _respond(String id, String groupName, bool accept) async {
     String? name;
@@ -122,7 +103,9 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       return PopScope(
         canPop: !controller.busy,
         child: AppPage(
-          title: 'Notifications',
+          title: 'Activity',
+          navigationLocked: controller.busy,
+          onAccount: widget.onAccount,
           actions: [
             IconButton(
               tooltip: 'Refresh inbox',
@@ -136,9 +119,10 @@ class _NotificationsScreenState extends State<NotificationsScreen>
             const PageHeader(
               title: 'Stay in the loop.',
               subtitle:
-                  'Group invitations and responses, all in one place. '
+                  'Bills, invitations and responses in one place. '
                   'Refresh to check for updates.',
               icon: Icons.notifications_outlined,
+              compact: true,
             ),
             SegmentedButton<bool>(
               segments: [
@@ -158,7 +142,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   setState(() => _invitations = value.single),
             ),
             const SizedBox(height: 16),
-            GroupsStatus(
+            RequestStatus(
               loading: controller.loading,
               busy: controller.busy,
               error: controller.error,
@@ -291,11 +275,17 @@ class _NotificationsScreenState extends State<NotificationsScreen>
             Text('Current status: ${notification.invitationStatus!.label}'),
           if (isBill)
             TextButton.icon(
-              onPressed: () => Navigator.of(context).push<void>(
-                MaterialPageRoute<void>(
-                  builder: (_) => BillsScreen(groupId: notification.groupId),
-                ),
-              ),
+              onPressed: controller.busy
+                  ? null
+                  : () async {
+                      await Navigator.of(context).push<void>(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              GroupScreen(groupId: notification.groupId),
+                        ),
+                      );
+                      if (mounted) await controller.load();
+                    },
               icon: const Icon(Icons.receipt_long_outlined),
               label: const Text('View group bills'),
             ),

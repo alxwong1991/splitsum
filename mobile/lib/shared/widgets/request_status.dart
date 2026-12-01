@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-class GroupsStatus extends StatelessWidget {
-  const GroupsStatus({
+class RequestStatus extends StatelessWidget {
+  const RequestStatus({
     super.key,
     required this.loading,
     required this.busy,

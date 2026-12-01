@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/widgets/app_page.dart';
 import '../../../shared/widgets/content_card.dart';
-import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../auth/state/session_scope.dart';
-import '../../groups/screens/managed_groups_screen.dart';
+import '../widgets/account_menu_button.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -41,22 +40,27 @@ class _AccountScreenState extends State<AccountScreen> {
     final account = session.account!;
     return AppPage(
       title: 'Your account',
+      navigationLocked: session.busy,
+      showAccountShortcut: false,
       children: [
         PageHeader(
           title: account.displayName == null
-              ? 'Make yourself at home.'
+              ? 'Your account.'
               : 'Hello, ${account.displayName}.',
-          subtitle: 'Your private SplitSum account.',
+          subtitle: account.email,
           icon: Icons.person_outline,
+          compact: true,
         ),
+        OutlinedButton.icon(
+          onPressed: session.busy ? null : () => confirmSignOut(context),
+          icon: const Icon(Icons.logout),
+          label: const Text('Sign out'),
+        ),
+        const SizedBox(height: 20),
         ContentCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Email'),
-              const SizedBox(height: 8),
-              Text(account.email),
-              const SizedBox(height: 24),
               Form(
                 key: _form,
                 child: TextFormField(
@@ -116,29 +120,6 @@ class _AccountScreenState extends State<AccountScreen> {
               if (_saved != null) Text(_saved!),
             ],
           ),
-        ),
-        const SizedBox(height: 24),
-        const InfoNote(
-          text:
-              'Manage saved groups, invitations and shared HKD bills. '
-              'The app records expenses; it does not transfer or verify payments.',
-        ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: session.busy
-              ? null
-              : () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ManagedGroupsScreen(),
-                  ),
-                ),
-          icon: const Icon(Icons.groups_outlined),
-          label: const Text('Your groups'),
-        ),
-        TextButton.icon(
-          onPressed: session.busy ? null : session.signOut,
-          icon: const Icon(Icons.logout),
-          label: const Text('Sign out'),
         ),
       ],
     );

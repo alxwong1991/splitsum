@@ -5,60 +5,32 @@ import '../../../shared/widgets/content_card.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../../shared/widgets/section_title.dart';
-import '../../auth/state/session_scope.dart';
-import '../../notifications/screens/notifications_screen.dart';
-import '../../notifications/state/notifications_controller.dart';
+import '../../../shared/widgets/request_status.dart';
 import '../models/group.dart';
 import '../state/groups_controller.dart';
 import '../widgets/group_name_dialog.dart';
-import '../widgets/groups_status.dart';
-import 'managed_group_screen.dart';
+import 'group_screen.dart';
 
-class ManagedGroupsScreen extends StatefulWidget {
-  const ManagedGroupsScreen({super.key});
+class GroupsScreen extends StatefulWidget {
+  const GroupsScreen({
+    super.key,
+    required this.controller,
+    required this.onActivity,
+    required this.onReturn,
+    required this.onAccount,
+  });
+
+  final GroupsController controller;
+  final VoidCallback onActivity;
+  final Future<void> Function() onReturn;
+  final VoidCallback onAccount;
 
   @override
-  State<ManagedGroupsScreen> createState() => _ManagedGroupsScreenState();
+  State<GroupsScreen> createState() => _GroupsScreenState();
 }
 
-class _ManagedGroupsScreenState extends State<ManagedGroupsScreen>
-    with WidgetsBindingObserver {
-  GroupsController? _controller;
-  NotificationsController? _notifications;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_controller == null) {
-      _controller = GroupsController(SessionScope.of(context)!);
-      _controller!.loadGroups();
-      _notifications = NotificationsController(SessionScope.of(context)!)
-        ..load();
-    }
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        ModalRoute.of(context)?.isCurrent == true) {
-      _controller?.loadGroups();
-      _notifications?.load();
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _controller?.dispose();
-    _notifications?.dispose();
-    super.dispose();
-  }
+class _GroupsScreenState extends State<GroupsScreen> {
+  GroupsController get controller => widget.controller;
 
   Future<void> _create() async {
     final name = await showGroupNameDialog(
@@ -67,33 +39,22 @@ class _ManagedGroupsScreenState extends State<ManagedGroupsScreen>
       label: 'Group name',
     );
     if (!mounted || name == null) return;
-    await _controller!.createGroup(name);
+    await controller.createGroup(name);
   }
 
   Future<void> _open(String groupId) async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            ManagedGroupScreen(controller: _controller!, groupId: groupId),
-      ),
+      MaterialPageRoute<void>(builder: (_) => GroupScreen(groupId: groupId)),
     );
-    if (mounted) await _controller!.loadGroups();
-  }
-
-  Future<void> _openNotifications() async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => NotificationsScreen(controller: _notifications!),
-      ),
-    );
-    if (mounted) await _controller!.loadGroups();
+    if (!mounted) return;
+    await controller.loadGroups();
+    if (mounted) await widget.onReturn();
   }
 
   @override
   Widget build(BuildContext context) {
-    final controller = _controller!;
     return ListenableBuilder(
-      listenable: Listenable.merge([controller, _notifications!]),
+      listenable: controller,
       builder: (context, _) {
         final disabled =
             controller.loading ||
@@ -104,54 +65,46 @@ class _ManagedGroupsScreenState extends State<ManagedGroupsScreen>
           canPop: !controller.busy && !controller.loading,
           child: AppPage(
             title: 'Your groups',
+            navigationLocked: controller.busy,
+            onAccount: widget.onAccount,
             actions: [
               IconButton(
                 tooltip: 'Refresh groups',
                 onPressed: controller.busy || controller.loading
                     ? null
-                    : () {
-                        controller.loadGroups();
-                        _notifications!.load();
-                      },
+                    : controller.loadGroups,
                 icon: const Icon(Icons.refresh),
               ),
             ],
             children: [
               const PageHeader(
-                title: 'Your people.\nYour shared moments.',
-                subtitle: 'Create a group or accept an invitation to join one.',
+                title: 'Split with your people.',
+                subtitle: 'Open a group to see bills and record spending.',
                 icon: Icons.people_outline,
+                compact: true,
               ),
               FilledButton.icon(
                 onPressed: disabled ? null : _create,
                 icon: const Icon(Icons.add),
                 label: const Text('Create group'),
               ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: controller.busy ? null : _openNotifications,
-                icon: Badge(
-                  isLabelVisible: (_notifications!.unreadCount ?? 0) > 0,
-                  label: Text('${_notifications!.unreadCount ?? 0}'),
-                  child: const Icon(Icons.notifications_outlined),
-                ),
-                label: const Text('Invitations & notifications'),
-              ),
-              if (_notifications!.error != null)
-                const InfoNote(
-                  text: 'Could not refresh the inbox. Open notifications to retry.',
-                ),
-              GroupsStatus(
+              RequestStatus(
                 loading: controller.loading,
                 busy: controller.busy,
                 error: controller.error,
                 onRetry: controller.loadGroups,
               ),
-              const SectionTitle('Your groups'),
-              if (controller.groups?.isEmpty == true)
+              const SectionTitle('Saved groups'),
+              if (controller.groups?.isEmpty == true) ...[
                 const InfoNote(
                   text: 'No groups yet. Create one or check your invitations.',
                 ),
+                TextButton.icon(
+                  onPressed: controller.busy ? null : widget.onActivity,
+                  icon: const Icon(Icons.mail_outline),
+                  label: const Text('View invitations in Activity'),
+                ),
+              ],
               for (final group in controller.groups ?? <Group>[]) ...[
                 ContentCard(
                   onTap: disabled ? null : () => _open(group.id),

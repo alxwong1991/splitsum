@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../shared/widgets/app_page.dart';
-import '../../account/screens/account_screen.dart';
+import '../../home/screens/app_shell.dart';
 import '../state/session_controller.dart';
 import 'welcome_screen.dart';
 
@@ -56,8 +56,6 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
         ],
       );
     }
-    return session.account == null
-        ? const WelcomeScreen()
-        : const AccountScreen();
+    return session.account == null ? const WelcomeScreen() : const AppShell();
   }
 }
