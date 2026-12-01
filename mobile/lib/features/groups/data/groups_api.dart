@@ -23,7 +23,8 @@ class GroupsApi {
       }
       if (failure.status == 409) {
         throw const ApiException(
-          'This participant is archived. Refresh to see the latest details.',
+          'This change is not allowed for this participant. They may be '
+          'archived or linked to another account. Refresh to check.',
           status: 409,
         );
       }

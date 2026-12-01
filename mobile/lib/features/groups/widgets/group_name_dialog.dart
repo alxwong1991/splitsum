@@ -5,6 +5,7 @@ Future<String?> showGroupNameDialog(
   required String title,
   required String label,
   String initialValue = '',
+  String actionLabel = 'Save',
 }) {
   final form = GlobalKey<FormState>();
   var name = initialValue;
@@ -36,7 +37,7 @@ Future<String?> showGroupNameDialog(
               Navigator.pop(context, name.trim());
             }
           },
-          child: const Text('Save'),
+          child: Text(actionLabel),
         ),
       ],
     ),

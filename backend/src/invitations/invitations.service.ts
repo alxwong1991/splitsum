@@ -70,6 +70,13 @@ export class InvitationsService {
         data: { groupId, recipientId: recipient.id },
         select: ownerSelect,
       });
+      await tx.notification.create({
+        data: {
+          recipientId: recipient.id,
+          invitationId: invitation.id,
+          type: 'INVITATION_RECEIVED',
+        },
+      });
       return ownerResponse(invitation);
     });
   }
@@ -186,7 +193,7 @@ export class InvitationsService {
       const group = await tx.group.update({
         where: { id: groupId },
         data: { nextParticipantPosition: { increment: 1 } },
-        select: { nextParticipantPosition: true },
+        select: { nextParticipantPosition: true, ownerId: true },
       });
       const participant = await tx.participant.create({
         data: {
@@ -212,6 +219,13 @@ export class InvitationsService {
         },
         select: invitationSelect,
       });
+      await tx.notification.create({
+        data: {
+          recipientId: group.ownerId,
+          invitationId,
+          type: 'INVITATION_ACCEPTED',
+        },
+      });
       return {
         ...invitationResponse(accepted),
         participant: { ...participant, linkedAccount: true },
@@ -228,7 +242,10 @@ export class InvitationsService {
       );
       const invitation = await tx.groupInvitation.findFirstOrThrow({
         where: { id: invitationId, recipientId: accountId, groupId },
-        select: invitationSelect,
+        select: {
+          ...invitationSelect,
+          group: { select: { name: true, ownerId: true } },
+        },
       });
       if (invitation.status === 'DECLINED')
         return invitationResponse(invitation);
@@ -239,6 +256,13 @@ export class InvitationsService {
         where: { id: invitationId },
         data: { status: 'DECLINED' },
         select: invitationSelect,
+      });
+      await tx.notification.create({
+        data: {
+          recipientId: invitation.group.ownerId,
+          invitationId,
+          type: 'INVITATION_DECLINED',
+        },
       });
       return invitationResponse(declined);
     });

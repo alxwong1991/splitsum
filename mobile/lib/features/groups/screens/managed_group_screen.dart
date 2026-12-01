@@ -5,6 +5,7 @@ import '../../../shared/widgets/content_card.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../../shared/widgets/section_title.dart';
+import '../../invitations/screens/group_invitations_screen.dart';
 import '../models/group.dart';
 import '../state/groups_controller.dart';
 import '../widgets/group_name_dialog.dart';
@@ -24,19 +25,35 @@ class ManagedGroupScreen extends StatefulWidget {
   State<ManagedGroupScreen> createState() => _ManagedGroupScreenState();
 }
 
-class _ManagedGroupScreenState extends State<ManagedGroupScreen> {
+class _ManagedGroupScreenState extends State<ManagedGroupScreen>
+    with WidgetsBindingObserver {
   GroupsController get controller => widget.controller;
   bool _requestedDetails = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _requestedDetails = true;
         controller.loadDetail(widget.groupId);
       }
     });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        ModalRoute.of(context)?.isCurrent == true) {
+      controller.loadDetail(widget.groupId);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> _renameGroup(Group group) async {
@@ -50,14 +67,24 @@ class _ManagedGroupScreenState extends State<ManagedGroupScreen> {
     await controller.renameGroup(widget.groupId, name);
   }
 
-  Future<void> _addParticipant() async {
+  Future<void> _addSelf() async {
     final name = await showGroupNameDialog(
       context,
-      title: 'Add participant',
-      label: 'Participant name',
+      title: 'Add your name',
+      label: 'Your name in this group',
     );
     if (!mounted || name == null) return;
     await controller.addParticipant(widget.groupId, name);
+  }
+
+  Future<void> _invite(Group group) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            GroupInvitationsScreen(groupId: group.id, groupName: group.name),
+      ),
+    );
+    if (mounted) await controller.loadDetail(widget.groupId);
   }
 
   Future<void> _renameParticipant(Participant person) async {
@@ -78,6 +105,7 @@ class _ManagedGroupScreenState extends State<ManagedGroupScreen> {
         title: const Text('Archive participant?'),
         content: Text(
           '${person.name} will no longer be selectable for new bills. '
+          '${person.linkedAccount ? 'Their access to this group will be revoked. ' : ''}'
           'Their history remains. If this person represents you, that selection '
           'will be cleared. This cannot be undone yet.',
         ),
@@ -139,16 +167,24 @@ class _ManagedGroupScreenState extends State<ManagedGroupScreen> {
                   subtitle: '${active.length} active participants.',
                   icon: Icons.groups_outlined,
                 ),
-                OutlinedButton.icon(
-                  onPressed: disabled
-                      ? null
-                      : () => _renameGroup(current.group),
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Rename group'),
-                ),
+                if (current.group.isOwner)
+                  OutlinedButton.icon(
+                    onPressed: disabled
+                        ? null
+                        : () => _renameGroup(current.group),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Rename group'),
+                  )
+                else
+                  const InfoNote(
+                    text: 'You are a read-only member. Only the owner can make changes.',
+                  ),
                 const SectionTitle('Participants'),
-                const Text(
-                  'Participants are names, not accounts. Select who represents you.',
+                Text(
+                  current.group.isOwner
+                      ? 'Invite registered users to join. Existing named participants '
+                            'and their history are kept. Tap an unlinked name to select yourself.'
+                      : 'Members choose their group-specific name when accepting.',
                 ),
                 const SizedBox(height: 12),
                 if (active.isEmpty)
@@ -163,11 +199,24 @@ class _ManagedGroupScreenState extends State<ManagedGroupScreen> {
                     ),
                   ),
                 const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: disabled ? null : _addParticipant,
-                  icon: const Icon(Icons.person_add_outlined),
-                  label: const Text('Add participant'),
-                ),
+                if (current.group.isOwner) ...[
+                  FilledButton.icon(
+                    onPressed: disabled ? null : () => _invite(current.group),
+                    icon: const Icon(Icons.person_add_outlined),
+                    label: const Text('Invite people / sent invitations'),
+                  ),
+                  if (current.group.selfParticipantId == null) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: disabled ? null : _addSelf,
+                      icon: const Icon(Icons.person_outline),
+                      label: const Text('Add your name'),
+                    ),
+                    const Text(
+                      'After adding your name, tap it to select yourself.',
+                    ),
+                  ],
+                ],
                 if (archived.isNotEmpty) ...[
                   const SectionTitle('Archived participants'),
                   ContentCard(
@@ -206,10 +255,12 @@ class _ManagedGroupScreenState extends State<ManagedGroupScreen> {
       title: Text(person.name),
       subtitle: Text(
         isSelf
-            ? 'You - participant ${person.position + 1}'
-            : 'Participant ${person.position + 1}',
+            ? 'You${person.linkedAccount ? ' - joined account' : ''}'
+            : person.linkedAccount
+            ? 'Joined account'
+            : 'Named participant',
       ),
-      onTap: disabled
+      onTap: disabled || !group.isOwner || person.linkedAccount
           ? null
           : () => controller.setSelf(widget.groupId, isSelf ? null : person.id),
       trailing: Row(
@@ -220,21 +271,23 @@ class _ManagedGroupScreenState extends State<ManagedGroupScreen> {
               Icons.check_circle,
               color: Theme.of(context).colorScheme.primary,
             ),
-          PopupMenuButton<String>(
-            tooltip: 'Options for ${person.name}',
-            enabled: !disabled,
-            onSelected: (value) {
-              if (value == 'rename') {
-                _renameParticipant(person);
-              } else if (value == 'archive') {
-                _archive(person);
-              }
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'rename', child: Text('Rename')),
-              PopupMenuItem(value: 'archive', child: Text('Archive')),
-            ],
-          ),
+          if (group.isOwner)
+            PopupMenuButton<String>(
+              tooltip: 'Options for ${person.name}',
+              enabled: !disabled,
+              onSelected: (value) {
+                if (value == 'rename') {
+                  _renameParticipant(person);
+                } else if (value == 'archive') {
+                  _archive(person);
+                }
+              },
+              itemBuilder: (_) => [
+                if (!person.linkedAccount)
+                  const PopupMenuItem(value: 'rename', child: Text('Rename')),
+                const PopupMenuItem(value: 'archive', child: Text('Archive')),
+              ],
+            ),
         ],
       ),
     );

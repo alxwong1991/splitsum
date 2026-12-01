@@ -4,12 +4,15 @@ class Group {
     required this.name,
     required this.selfParticipantId,
     required this.createdAt,
+    required this.role,
   });
 
   final String id;
   final String name;
   final String? selfParticipantId;
   final DateTime createdAt;
+  final String role;
+  bool get isOwner => role == 'owner';
 
   factory Group.fromJson(Object? value) {
     if (value is! Map<String, dynamic> ||
@@ -19,7 +22,8 @@ class Group {
         !value.containsKey('selfParticipantId') ||
         !(value['selfParticipantId'] == null ||
             value['selfParticipantId'] is String) ||
-        value['createdAt'] is! String) {
+        value['createdAt'] is! String ||
+        !['owner', 'member'].contains(value['role'])) {
       throw const FormatException('Invalid group response.');
     }
     final date = DateTime.tryParse(value['createdAt'] as String);
@@ -29,6 +33,7 @@ class Group {
       name: value['name'] as String,
       selfParticipantId: value['selfParticipantId'] as String?,
       createdAt: date,
+      role: value['role'] as String,
     );
   }
 }
@@ -40,6 +45,7 @@ class Participant {
     required this.position,
     required this.archived,
     required this.createdAt,
+    required this.linkedAccount,
   });
 
   final String id;
@@ -47,6 +53,7 @@ class Participant {
   final int position;
   final bool archived;
   final DateTime createdAt;
+  final bool linkedAccount;
 
   factory Participant.fromJson(Object? value) {
     if (value is! Map<String, dynamic> ||
@@ -56,7 +63,8 @@ class Participant {
         value['position'] is! int ||
         (value['position'] as int) < 0 ||
         value['archived'] is! bool ||
-        value['createdAt'] is! String) {
+        value['createdAt'] is! String ||
+        value['linkedAccount'] is! bool) {
       throw const FormatException('Invalid participant response.');
     }
     final date = DateTime.tryParse(value['createdAt'] as String);
@@ -67,6 +75,7 @@ class Participant {
       position: value['position'] as int,
       archived: value['archived'] as bool,
       createdAt: date,
+      linkedAccount: value['linkedAccount'] as bool,
     );
   }
 }

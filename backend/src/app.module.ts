@@ -12,6 +12,7 @@ import { BillsModule } from './bills/bills.module';
 import { BalancesModule } from './balances/balances.module';
 import { SettlementsModule } from './settlements/settlements.module';
 import { InvitationsModule } from './invitations/invitations.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { InvitationsModule } from './invitations/invitations.module';
     BalancesModule,
     SettlementsModule,
     InvitationsModule,
+    NotificationsModule,
   ],
   controllers: [AppController, HealthController],
   providers: [

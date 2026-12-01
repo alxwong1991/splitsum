@@ -18,6 +18,7 @@ model Account {
   idempotencyRequests IdempotencyRequest[]
   participants        Participant[]
   invitations         GroupInvitation[]
+  notifications       Notification[]
 }
 
 model Group {
@@ -80,10 +81,32 @@ model GroupInvitation {
   group                 Group            @relation(fields: [groupId], references: [id], onDelete: Restrict)
   recipient             Account          @relation(fields: [recipientId], references: [id], onDelete: Restrict)
   acceptedParticipant   Participant?     @relation("AcceptedParticipant", fields: [groupId, acceptedParticipantId], references: [groupId, id], onDelete: NoAction, onUpdate: NoAction)
+  notifications         Notification[]
 
   @@unique([groupId, acceptedParticipantId])
   @@index([recipientId, status])
   @@index([groupId, recipientId])
+}
+
+enum NotificationType {
+  INVITATION_RECEIVED
+  INVITATION_ACCEPTED
+  INVITATION_DECLINED
+}
+
+model Notification {
+  id           String           @id @default(uuid()) @db.Uuid
+  recipientId  String           @db.Uuid
+  invitationId String           @db.Uuid
+  type         NotificationType
+  createdAt    DateTime         @default(now()) @db.Timestamptz(3)
+  readAt       DateTime?        @db.Timestamptz(3)
+  recipient    Account          @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+  invitation   GroupInvitation  @relation(fields: [invitationId], references: [id], onDelete: Restrict)
+
+  @@unique([invitationId, type])
+  @@index([recipientId, createdAt, id])
+  @@index([recipientId, readAt])
 }
 
 model Bill {

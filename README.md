@@ -4,10 +4,10 @@ A Hong Kong-friendly mobile app for splitting shared expenses, built as a
 **personal portfolio and learning project**. The goal is a small, tested manual
 bill workflow before introducing AI-assisted receipt entry.
 
-**Early development:** authentication and group/participant management connect
-the mobile app to the backend. Equal-split bills, direct balances, and manual
-settlements and registered-user invitations are backend-only; mobile bill
-screens remain synthetic previews. Receipt scanning is not implemented.
+**Early development:** authentication, group/participant management, registered-user
+invitations, and in-app notifications connect the mobile app to the backend.
+Equal-split bills, direct balances, and manual settlements have backend APIs;
+mobile bill screens remain synthetic previews. Receipt scanning is not implemented.
 
 ## Tech Stack
 
@@ -208,9 +208,18 @@ Do not expose the development server to the public internet.
 1. Register with a synthetic email and an **8-128 character** password.
 2. Save a private display name, sign out, and sign in again.
 3. Try incorrect credentials to see the error state.
-4. Open **Your groups** to create and rename real groups, add or rename
-   participants, select yourself, and archive participants.
-5. Open **Explore demo groups** separately to explore synthetic sample layouts.
+4. Open **Your groups** to create and rename real groups. Open a group you own
+   and choose **Invite people / sent invitations** to invite a registered email.
+   Use **Add your name**, then tap your participant to identify yourself; existing
+   unlinked names can still be renamed or archived.
+5. On another signed-in account, open **Your groups → Invitations & notifications**.
+   Accept under **Invites**, choosing a group-specific name, or decline. Returning
+   to groups refreshes the list. Joined groups expose read-only member controls.
+6. The owner can refresh their notification inbox to see the response. Read
+   notifications separately from answering invitations. Refresh or reopen the
+   inbox for new updates; there is no phone push.
+7. **Explore demo groups** remains a separate synthetic bill-layout demo. The
+   invitation/notification demos and their entry points have been removed.
 
 Postman endpoints:
 
@@ -227,8 +236,8 @@ group owner and accepted members, trimmed, and 1-80 characters.
 ### Groups and Participants API
 
 These backend endpoints require a bearer token. Owners manage the group;
-accepted members can read it. The mobile app still uses the original owner-only
-interface and does not yet support invitations or member permissions.
+accepted members can read it. The mobile app shows role-aware controls: only
+owners can rename groups, manage participants, or send/cancel invitations.
 
 | Method | Path | JSON body |
 | --- | --- | --- |
@@ -250,8 +259,9 @@ their financial history; rejoining is not supported yet. A joined member chooses
 their own group name on acceptance, and the owner cannot rename that participant.
 Group deletion is deferred. Inaccessible groups and participants return 404.
 
-The manual participant endpoint remains temporarily for the existing mobile
-app and is not an invitation. Existing named participants and their financial
+The manual participant endpoint remains for compatibility and the owner's
+**Add your name** flow; it is not an invitation. Other people join through
+invitations in the live mobile UI. Existing named participants and their financial
 history are not automatically linked to registered accounts.
 
 Creation requests are not yet retry-safe: after a timeout, check the group list
@@ -288,9 +298,63 @@ settlements. Only the owner can change them. Group responses include `role`
 the person owns that address, and the invitation endpoint can reveal whether an
 email is registered despite its basic rate limit. Do not rely on this for
 sensitive data or public deployment. Invitation flow and role enforcement have
-not yet been tested. The mobile invitation inbox and role-aware controls are
-not implemented; members using the current UI may see owner-only actions that
-the backend rejects.
+not yet been tested. Mobile role controls are a convenience, not an authorization
+boundary; the backend enforces access on every protected request.
+
+### In-App Notifications API
+
+After starting the local database, apply the additive migration before running
+the updated backend:
+
+```bash
+cd backend
+npm run db:deploy
+```
+
+New invitations create an `INVITATION_RECEIVED` notification for the invitee.
+Accepting or declining creates an `INVITATION_ACCEPTED` or `INVITATION_DECLINED`
+notification for the group owner, identifying the invited account by email.
+Notifications are persisted in PostgreSQL in the same transaction as the
+invitation change; retrying the same action does not create duplicates.
+
+All endpoints require a bearer token and only expose the current account's inbox:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/notifications?limit=20&before=<notification-uuid>` | Newest-first page; omit `before` for the first page |
+| GET | `/notifications/unread-count` | Return `{"count":3}` |
+| PATCH | `/notifications/{notificationId}/read` | Mark one notification read; repeated calls preserve the original read time |
+
+Listing returns `{"items":[...],"nextCursor":null}`. Pass a non-null
+`nextCursor` as `before` to fetch the next page. The default limit is 20 and the
+maximum is 100. Notifications include the invitation ID, current invitation
+status and group name, type, creation time, and nullable `readAt`. Only owner
+response notifications expose `inviteeEmail`; incoming invitation notifications
+do not expose the owner's email or private display name.
+
+Use the existing invitation accept/decline endpoints with the notification's
+`invitationId`; accepting still requires a group-specific name. Reading a
+notification does not accept or decline it, and responding does not mark it read.
+Always use the current invitation status to decide whether to show actions:
+cancelled or already answered invitations remain in notification history.
+Historical notifications do not grant group access.
+
+This is REST-based in-app delivery only: clients must fetch/refresh the inbox.
+There is no push, email, WebSocket, cancellation notification, or notification
+expiry/deletion. Existing invitations are not backfilled; pending ones remain
+available through `GET /invitations`. Notification behavior has not been tested.
+
+The signed-in **Your groups** screen includes **Invitations & notifications**,
+with an unread badge, notification history, an unread filter for loaded pages,
+and **Load older notifications** pagination. The **Invites** tab loads pending
+invitations independently of notification history, including older invitations
+created before notifications were introduced. Acceptance/decline and mark-as-read
+use the authenticated backend APIs. Owners manage outgoing invitations from
+each real group, not a fixed sample group.
+
+Inbox screens refresh on entry, manual refresh, and app resume. Writes show
+loading/errors and require refresh after an uncertain result or conflict.
+No tests were added or run for the mobile integration.
 
 ### Bills API
 
@@ -428,7 +492,7 @@ need your Mac's reachable LAN address. Native requests do not require CORS.
 
 ## Next Steps and Financial Rules
 
-**Stage 1 next:** test financial and access rules, connect invitations, bills,
+**Stage 1 next:** test financial and access rules, connect bills,
 balances and settlements to mobile, then add text sharing.
 **Stage 2 later:** receipt-total extraction with user review and manual fallback.
 No payment processing, public profile directory, collaborative editing, or
