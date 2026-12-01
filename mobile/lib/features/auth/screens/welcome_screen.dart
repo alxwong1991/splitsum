@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../shared/widgets/app_page.dart';
 import '../../../shared/widgets/content_card.dart';
 import '../../../shared/widgets/page_header.dart';
-import '../../groups/screens/groups_screen.dart';
 import '../state/session_scope.dart';
 
 class WelcomeScreen extends StatefulWidget {
@@ -35,7 +34,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final busy = session?.busy ?? false;
     return AppPage(
       title: 'SplitSum',
-      isDemo: false,
       children: [
         const PageHeader(
           title: 'Good times.\nClear splits.',
@@ -154,16 +152,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         ? 'Already have an account? Sign in'
                         : 'New here? Create account',
                   ),
-                ),
-                TextButton(
-                  onPressed: busy
-                      ? null
-                      : () => Navigator.of(context).push<void>(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const GroupsScreen(),
-                          ),
-                        ),
-                  child: const Text('Explore demo'),
                 ),
               ],
             ),

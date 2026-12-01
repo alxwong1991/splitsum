@@ -14,6 +14,7 @@ const groupSelect = {
   name: true,
   selfParticipantId: true,
   createdAt: true,
+  hasEverHadSettlement: true,
 } as const;
 
 const participantSelect = {

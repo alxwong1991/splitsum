@@ -122,7 +122,6 @@ class _NotificationsScreenState extends State<NotificationsScreen>
         canPop: !controller.busy,
         child: AppPage(
           title: 'Notifications',
-          isDemo: false,
           actions: [
             IconButton(
               tooltip: 'Refresh inbox',

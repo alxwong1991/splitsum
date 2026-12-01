@@ -118,6 +118,8 @@ model Bill {
   totalCents         Int
   currency           String              @default("HKD") @db.Char(3)
   createdAt          DateTime            @default(now()) @db.Timestamptz(3)
+  version            Int                 @default(1)
+  deletedAt          DateTime?           @db.Timestamptz(3)
   group              Group               @relation(fields: [groupId], references: [id], onDelete: Restrict)
   payer              Participant         @relation("BillPayer", fields: [groupId, payerId], references: [groupId, id], onDelete: Restrict, onUpdate: NoAction)
   shares             BillShare[]

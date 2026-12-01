@@ -6,6 +6,7 @@ import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../../shared/widgets/section_title.dart';
 import '../../invitations/screens/group_invitations_screen.dart';
+import '../../bills/screens/bills_screen.dart';
 import '../models/group.dart';
 import '../state/groups_controller.dart';
 import '../widgets/group_name_dialog.dart';
@@ -87,6 +88,15 @@ class _ManagedGroupScreenState extends State<ManagedGroupScreen>
     if (mounted) await controller.loadDetail(widget.groupId);
   }
 
+  Future<void> _openBills() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => BillsScreen(groupId: widget.groupId),
+      ),
+    );
+    if (mounted) await controller.loadDetail(widget.groupId);
+  }
+
   Future<void> _renameParticipant(Participant person) async {
     final name = await showGroupNameDialog(
       context,
@@ -144,7 +154,6 @@ class _ManagedGroupScreenState extends State<ManagedGroupScreen>
           canPop: !controller.busy && !controller.loading,
           child: AppPage(
             title: current?.group.name ?? 'Group',
-            isDemo: false,
             actions: [
               IconButton(
                 tooltip: 'Refresh group',
@@ -233,8 +242,14 @@ class _ManagedGroupScreenState extends State<ManagedGroupScreen>
                   ),
                 ],
                 const SectionTitle('Bills'),
-                const InfoNote(
-                  text: 'Bill entry and history are not connected in the app yet.',
+                FilledButton.icon(
+                  onPressed: disabled ? null : _openBills,
+                  icon: const Icon(Icons.receipt_long_outlined),
+                  label: Text(
+                    current.group.isOwner
+                        ? 'View bills / add bill'
+                        : 'View bills',
+                  ),
                 ),
               ],
             ],

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../groups/models/group.dart';
+import '../models/bill.dart';
+
 class BillFields extends StatelessWidget {
   const BillFields({
     super.key,
@@ -9,12 +12,16 @@ class BillFields extends StatelessWidget {
     required this.participants,
     required this.onDateChanged,
     required this.onPayerChanged,
+    required this.payer,
+    required this.enabled,
   });
 
   final TextEditingController description;
   final TextEditingController total;
   final DateTime date;
-  final List<String> participants;
+  final List<Participant> participants;
+  final String? payer;
+  final bool enabled;
   final ValueChanged<DateTime> onDateChanged;
   final ValueChanged<String?> onPayerChanged;
 
@@ -24,6 +31,8 @@ class BillFields extends StatelessWidget {
     children: [
       TextFormField(
         controller: description,
+        enabled: enabled,
+        maxLength: 120,
         decoration: const InputDecoration(
           labelText: 'Description',
           hintText: 'Dinner',
@@ -35,21 +44,26 @@ class BillFields extends StatelessWidget {
       ),
       const SizedBox(height: 16),
       OutlinedButton.icon(
-        onPressed: () async {
-          final selected = await showDatePicker(
-            context: context,
-            initialDate: date,
-            firstDate: DateTime(2000),
-            lastDate: DateTime(2100),
-          );
-          if (context.mounted && selected != null) onDateChanged(selected);
-        },
+        onPressed: !enabled
+            ? null
+            : () async {
+                final selected = await showDatePicker(
+                  context: context,
+                  initialDate: date,
+                  firstDate: DateTime(1),
+                  lastDate: DateTime(9999, 12, 31),
+                );
+                if (context.mounted && selected != null) {
+                  onDateChanged(selected);
+                }
+              },
         icon: const Icon(Icons.calendar_today_outlined),
         label: Text(MaterialLocalizations.of(context).formatMediumDate(date)),
       ),
       const SizedBox(height: 16),
       TextFormField(
         controller: total,
+        enabled: enabled,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
         decoration: const InputDecoration(
           labelText: 'Total',
@@ -60,31 +74,32 @@ class BillFields extends StatelessWidget {
       ),
       const SizedBox(height: 16),
       DropdownButtonFormField<String>(
+        initialValue: payer,
         isExpanded: true,
         decoration: const InputDecoration(
           labelText: 'Paid by',
           prefixIcon: Icon(Icons.person_outline),
         ),
         items: [
-          for (final name in participants)
-            DropdownMenuItem(value: name, child: Text(name)),
+          for (final person in participants)
+            DropdownMenuItem(
+              value: person.id,
+              child: Text(
+                '${person.name} - participant ${person.position + 1}${person.archived ? ' (archived)' : ''}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
         ],
-        onChanged: onPayerChanged,
+        onChanged: enabled ? onPayerChanged : null,
         validator: (value) => value == null ? 'Choose one payer.' : null,
       ),
     ],
   );
 
   static String? _validateTotal(String? value) {
-    if (value == null || !RegExp(r'^\d{1,8}(\.\d{1,2})?$').hasMatch(value)) {
-      return 'Enter a positive HKD total with up to 2 decimals.';
-    }
-    final parts = value.split('.');
-    final cents =
-        int.parse(parts[0]) * 100 +
-        int.parse(parts.length == 2 ? parts[1].padRight(2, '0') : '0');
-    return cents <= 0 || cents > 2147483647
-        ? 'Enter between HKD 0.01 and HKD 21,474,836.47.'
+    return value == null || parseHkdCents(value) == null
+        ? 'Enter HKD 0.01-21,474,836.47 with up to 2 decimals.'
         : null;
   }
 }

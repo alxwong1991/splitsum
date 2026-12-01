@@ -5,9 +5,9 @@ A Hong Kong-friendly mobile app for splitting shared expenses, built as a
 bill workflow before introducing AI-assisted receipt entry.
 
 **Early development:** authentication, group/participant management, registered-user
-invitations, and in-app notifications connect the mobile app to the backend.
-Equal-split bills, direct balances, and manual settlements have backend APIs;
-mobile bill screens remain synthetic previews. Receipt scanning is not implemented.
+invitations, in-app notifications, and manual HKD bill entry/history/details/editing/
+deletion connect the mobile app to the backend. Balances and manual settlements
+remain backend-only. Receipt scanning is not implemented.
 
 ## Tech Stack
 
@@ -49,7 +49,6 @@ mobile/
     core/       # Shared API client, secure storage, theme
     features/   # Feature data, models, state, screens, widgets as needed
     shared/     # Reusable UI widgets
-    prototype/  # Synthetic demo data
   test/         # API, session, and widget tests
 compose.yaml    # Local PostgreSQL
 ```
@@ -218,8 +217,12 @@ Do not expose the development server to the public internet.
 6. The owner can refresh their notification inbox to see the response. Read
    notifications separately from answering invitations. Refresh or reopen the
    inbox for new updates; there is no phone push.
-7. **Explore demo groups** remains a separate synthetic bill-layout demo. The
-   invitation/notification demos and their entry points have been removed.
+7. Open a group → **View bills / add bill** to view history. Owners can save a
+   bill with one payer and selected equal-share participants, then view exact
+   backend-calculated shares. Members can read saved bills.
+8. Owners can edit/delete from bill details before the group has any settlement
+   history. Demo buttons, synthetic sample groups/bills, and draft-only pages
+   have been removed. All bill screens now use authenticated backend APIs.
 
 Postman endpoints:
 
@@ -292,7 +295,8 @@ sent again. A group can have only one participant per registered account.
 
 Accepted members can read the group, participants, all bills, balances, and
 settlements. Only the owner can change them. Group responses include `role`
-(`owner` or `member`) and the viewer's `selfParticipantId`.
+(`owner` or `member`), the viewer's `selfParticipantId`, and
+`hasEverHadSettlement` so the mobile UI can explain the permanent edit/delete lock.
 
 **Important:** Email addresses are not verified. An account email does not prove
 the person owns that address, and the invitation endpoint can reveal whether an
@@ -367,6 +371,8 @@ group details.
 | POST | `/groups/{groupId}/bills` | Save an equally split HKD bill |
 | GET | `/groups/{groupId}/bills` | List bill history, newest bill date first |
 | GET | `/groups/{groupId}/bills/{billId}` | View a bill and its shares |
+| PUT | `/groups/{groupId}/bills/{billId}` | Owner replaces a bill using all bill fields plus `expectedVersion` |
+| DELETE | `/groups/{groupId}/bills/{billId}?expectedVersion=1` | Owner soft-deletes a bill |
 
 For `POST`, set `Content-Type: application/json` and a unique
 `Idempotency-Key` header, for example `dinner-2026-11-24-1`. The key must be
@@ -389,7 +395,63 @@ the same key returns the existing bill; reusing that key for different input
 returns 409. Use a new key for each new bill. Names in history reflect current
 participant names, including archived participants.
 
-Bill editing/deletion is not available yet.
+### Bill Editing and Deletion
+
+Only the group owner can edit or delete bills. **Once any settlement has ever
+existed in a group, all bill edits and deletions in that group return 409**,
+including description/date-only edits. New bills may still be added. Removing
+a settlement in the future must not unlock existing history.
+
+`PUT` requires the full creation body above plus `expectedVersion`, taken from
+the latest bill response's `version` (initially 1). The backend validates the
+date, participants, integer-cent amount, and recalculates shares in one database
+transaction. Existing archived participants may remain in their current payer
+or split roles, but cannot be newly added to the split or selected as a new
+payer. The payer can still be excluded from the split.
+
+A successful edit increments `version`. An edit or deletion with a stale version
+returns 409 rather than overwriting a newer edit. After a timeout, fetch the bill
+to check whether the edit succeeded; retrying a successful edit with the old
+version returns 409. Do not retry with a newer version without reviewing the
+latest bill. Editing does not create another expense or accept an
+`Idempotency-Key`; it uses version checking instead.
+
+`DELETE` requires `expectedVersion` as a query parameter and returns 204. It
+retains the bill, its shares and creation retry record in PostgreSQL, but excludes
+it from bill lists, details and balances. Deleted bill details return 404.
+Repeating deletion of that same bill as its owner returns 204 without another
+change, even if a settlement was recorded after the original deletion. There
+is no restore endpoint. Retrying the original creation key for a deleted bill
+returns 409 and never recreates it; for an edited bill it returns the current
+bill, without restoring the original values.
+
+Bill edits/deletions and settlement recording use the same group lock. Reads
+of bills and shares use a consistent snapshot so an edit cannot expose a
+partially recalculated split. Apply migrations with `cd backend` then
+`npm run db:deploy` before running the updated backend. These new write flows
+have not been tested. Mobile editing/deletion now uses these endpoints, including
+version checks and settlement-lock controls.
+
+### Mobile Bill Workflow
+
+Open **Your groups → a group → View bills / add bill**. History and details come
+from the backend. Owners can create, edit, and delete; accepted members have
+read-only controls. The form uses participant IDs, distinguishes duplicate names
+by participant order, starts on today's date, and converts HKD decimal input
+directly into integer cents without floating-point arithmetic. Exact shares and
+rounding come from the saved server response, not a local preview.
+
+After an uncertain creation result, the form freezes its inputs and offers
+**Retry same save** with the same payload and `Idempotency-Key`. Leaving warns
+that the bill may already exist; check history before re-entering it. Form data
+and retry keys are in memory only, not a persistent draft or offline-sync queue.
+After a stale/uncertain edit or deletion, refresh and review the current record
+before another change. Reloading a form asks before discarding unsaved changes.
+
+The demo navigation, prototype data, sample details and preview-only draft
+pages have been removed. Obsolete demo-only widget checks/navigation assertions
+were removed alongside them; no new tests were added and none were run.
+Balances/settlements mobile screens and sharing remain pending.
 
 ### Balances and Settlements API
 
@@ -419,7 +481,7 @@ payments to the same person are rejected. Archived participants can settle
 existing debts. A retry with the same key and payload returns the existing
 settlement; different input with that key returns 409. Editing or deleting
 settlements is deferred. Once a settlement has existed, the group is permanently
-marked for the future bill editing/deletion lock.
+marked for the bill editing/deletion lock.
 
 These APIs record payments; they do not transfer money or verify payment. The
 new group, bill, balance, and settlement endpoints and mobile group integration
@@ -492,8 +554,8 @@ need your Mac's reachable LAN address. Native requests do not require CORS.
 
 ## Next Steps and Financial Rules
 
-**Stage 1 next:** test financial and access rules, connect bills,
-balances and settlements to mobile, then add text sharing.
+**Stage 1 next:** test financial and access rules, connect balances and
+settlements to mobile, then add text sharing.
 **Stage 2 later:** receipt-total extraction with user review and manual fallback.
 No payment processing, public profile directory, collaborative editing, or
 currency conversion initially.

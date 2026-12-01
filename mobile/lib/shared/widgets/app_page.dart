@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'info_note.dart';
 import 'theme_mode_button.dart';
 
 class AppPage extends StatelessWidget {
@@ -9,13 +8,11 @@ class AppPage extends StatelessWidget {
     required this.title,
     required this.children,
     this.actions,
-    this.isDemo = true,
   });
 
   final String title;
   final List<Widget> children;
   final List<Widget>? actions;
-  final bool isDemo;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -32,17 +29,7 @@ class AppPage extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ...children,
-                const SizedBox(height: 28),
-                if (isDemo)
-                  const InfoNote(
-                    icon: Icons.science_outlined,
-                    text:
-                        'UI preview only. Synthetic data; no sign-in, payments, '
-                        'or database saves. Changes reset when you leave the demo.',
-                  ),
-              ],
+              children: [...children, const SizedBox(height: 28)],
             ),
           ),
         ),

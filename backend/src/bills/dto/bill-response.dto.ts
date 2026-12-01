@@ -24,6 +24,12 @@ export class BillResponseDto {
   @ApiProperty({ type: String, format: 'date-time' })
   createdAt: Date;
 
+  @ApiProperty({
+    minimum: 1,
+    description: 'Required as expectedVersion when editing or deleting.',
+  })
+  version: number;
+
   @ApiProperty({ type: ParticipantReferenceDto })
   payer: ParticipantReferenceDto;
 

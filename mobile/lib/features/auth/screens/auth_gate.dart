@@ -42,7 +42,6 @@ class _AuthGateState extends State<AuthGate> with WidgetsBindingObserver {
     if (session.restoreFailed) {
       return AppPage(
         title: 'Session unavailable',
-        isDemo: false,
         children: [
           Text(session.error ?? 'Could not restore your session.'),
           const SizedBox(height: 24),

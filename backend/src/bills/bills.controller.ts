@@ -1,12 +1,16 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   Headers,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -15,6 +19,7 @@ import {
   ApiCreatedResponse,
   ApiHeader,
   ApiNotFoundResponse,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -25,6 +30,8 @@ import { UserResponseDto } from '../users/dto/user-response.dto';
 import { BillsService } from './bills.service';
 import { BillResponseDto } from './dto/bill-response.dto';
 import { CreateBillDto } from './dto/create-bill.dto';
+import { DeleteBillQueryDto } from './dto/delete-bill-query.dto';
+import { UpdateBillDto } from './dto/update-bill.dto';
 
 @ApiTags('Bills')
 @ApiBearerAuth()
@@ -80,5 +87,55 @@ export class BillsController {
     @Param('billId', ParseUUIDPipe) billId: string,
   ) {
     return this.bills.detail(user.id, groupId, billId);
+  }
+
+  @Put(':billId')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Replace a bill and recalculate its equal shares',
+    description:
+      'Owner only. Supply all bill fields and expectedVersion from the latest response. ' +
+      'Blocked if any settlement has ever existed in the group. ' +
+      'A successful edit increments version; retrying with the old version returns 409.',
+  })
+  @ApiOkResponse({ type: BillResponseDto })
+  @ApiBadRequestResponse({
+    description: 'Invalid bill, participants, or version.',
+  })
+  @ApiNotFoundResponse({ description: 'Group or active bill not found.' })
+  @ApiConflictResponse({
+    description: 'Stale version or settlement history locks this bill.',
+  })
+  update(
+    @CurrentUser() user: UserResponseDto,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+    @Param('billId', ParseUUIDPipe) billId: string,
+    @Body() body: UpdateBillDto,
+  ) {
+    return this.bills.update(user.id, groupId, billId, body);
+  }
+
+  @Delete(':billId')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Soft-delete a bill and remove it from outstanding balances',
+    description:
+      'Owner only. Requires expectedVersion query parameter. Blocked after any settlement ' +
+      'has existed in the group. Retrying deletion of the same deleted bill returns 204.',
+  })
+  @ApiNoContentResponse({ description: 'Bill deleted, or already deleted.' })
+  @ApiBadRequestResponse({ description: 'Invalid bill ID or expectedVersion.' })
+  @ApiNotFoundResponse({ description: 'Group or bill not found.' })
+  @ApiConflictResponse({
+    description: 'Stale version or settlement history locks this bill.',
+  })
+  remove(
+    @CurrentUser() user: UserResponseDto,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+    @Param('billId', ParseUUIDPipe) billId: string,
+    @Query() query: DeleteBillQueryDto,
+  ) {
+    return this.bills.remove(user.id, groupId, billId, query.expectedVersion);
   }
 }

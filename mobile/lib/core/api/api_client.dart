@@ -16,6 +16,7 @@ class ApiClient {
     String path, {
     String? token,
     Map<String, Object?>? body,
+    String? idempotencyKey,
   }) async {
     final base = Uri.tryParse(baseUrl);
     if (base == null ||
@@ -44,6 +45,9 @@ class ApiClient {
     final request = http.Request(method, base.resolveUri(endpoint))
       ..headers['Accept'] = 'application/json';
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
+    if (idempotencyKey != null) {
+      request.headers['Idempotency-Key'] = idempotencyKey;
+    }
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);

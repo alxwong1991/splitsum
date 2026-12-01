@@ -26,7 +26,8 @@ export async function calculateDirectBalances(
              share."amountCents"::bigint AS amount
       FROM "BillShare" share
       JOIN "Bill" bill ON bill."id" = share."billId" AND bill."groupId" = share."groupId"
-      WHERE bill."groupId" = ${groupId}::uuid AND share."participantId" <> bill."payerId"
+      WHERE bill."groupId" = ${groupId}::uuid AND bill."deletedAt" IS NULL
+        AND share."participantId" <> bill."payerId"
       UNION ALL
       SELECT settlement."fromParticipantId", settlement."toParticipantId",
              -settlement."amountCents"::bigint

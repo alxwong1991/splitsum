@@ -248,9 +248,7 @@ void main() {
     },
   );
 
-  testWidgets('registration -> private name -> explicit demo -> sign out', (
-    tester,
-  ) async {
+  testWidgets('registration -> private name -> sign out', (tester) async {
     final session = testSession(
       handler: (req) async {
         if (req.url.path.startsWith('/auth/')) {
@@ -285,10 +283,6 @@ void main() {
     await tap(tester, 'Save display name');
     expect(find.text('Hello, Alex.'), findsOneWidget);
     expect(find.text('Display name saved.'), findsOneWidget);
-    await tap(tester, 'Explore demo groups');
-    expect(find.text('Friday Dinner'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
     await tap(tester, 'Sign out');
     expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('Your account'), findsNothing);

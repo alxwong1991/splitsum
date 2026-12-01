@@ -5,6 +5,7 @@ class Group {
     required this.selfParticipantId,
     required this.createdAt,
     required this.role,
+    required this.hasEverHadSettlement,
   });
 
   final String id;
@@ -13,6 +14,7 @@ class Group {
   final DateTime createdAt;
   final String role;
   bool get isOwner => role == 'owner';
+  final bool hasEverHadSettlement;
 
   factory Group.fromJson(Object? value) {
     if (value is! Map<String, dynamic> ||
@@ -23,7 +25,8 @@ class Group {
         !(value['selfParticipantId'] == null ||
             value['selfParticipantId'] is String) ||
         value['createdAt'] is! String ||
-        !['owner', 'member'].contains(value['role'])) {
+        !['owner', 'member'].contains(value['role']) ||
+        value['hasEverHadSettlement'] is! bool) {
       throw const FormatException('Invalid group response.');
     }
     final date = DateTime.tryParse(value['createdAt'] as String);
@@ -34,6 +37,7 @@ class Group {
       selfParticipantId: value['selfParticipantId'] as String?,
       createdAt: date,
       role: value['role'] as String,
+      hasEverHadSettlement: value['hasEverHadSettlement'] as bool,
     );
   }
 }

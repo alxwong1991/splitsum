@@ -104,7 +104,6 @@ class _ManagedGroupsScreenState extends State<ManagedGroupsScreen>
           canPop: !controller.busy && !controller.loading,
           child: AppPage(
             title: 'Your groups',
-            isDemo: false,
             actions: [
               IconButton(
                 tooltip: 'Refresh groups',

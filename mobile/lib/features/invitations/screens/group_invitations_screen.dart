@@ -105,7 +105,6 @@ class _GroupInvitationsScreenState extends State<GroupInvitationsScreen>
         canPop: !controller.busy,
         child: AppPage(
           title: 'Group invitations',
-          isDemo: false,
           actions: [
             IconButton(
               tooltip: 'Refresh invitations',

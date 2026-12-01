@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile/main.dart';
 import 'package:mobile/features/auth/screens/welcome_screen.dart';
-import 'package:mobile/features/groups/screens/groups_screen.dart';
 
 import 'auth_test_helpers.dart';
 
@@ -14,7 +13,7 @@ Future<void> selectMode(WidgetTester tester, String mode) async {
 }
 
 void main() {
-  testWidgets('switches theme across routes without resetting account layout', (
+  testWidgets('switches theme without resetting account layout', (
     tester,
   ) async {
     final session = testSession();
@@ -37,16 +36,9 @@ void main() {
       Brightness.dark,
     );
     expect(find.text('Confirm password'), findsOneWidget);
-    await tester.ensureVisible(find.text('Explore demo'));
-    await tester.tap(find.text('Explore demo'));
-    await tester.pumpAndSettle();
-    expect(
-      Theme.of(tester.element(find.byType(GroupsScreen))).brightness,
-      Brightness.dark,
-    );
     await selectMode(tester, 'Light');
     expect(
-      Theme.of(tester.element(find.byType(GroupsScreen))).brightness,
+      Theme.of(tester.element(find.byType(WelcomeScreen))).brightness,
       Brightness.light,
     );
     await selectMode(tester, 'System');

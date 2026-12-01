@@ -5,7 +5,6 @@ import '../../../shared/widgets/content_card.dart';
 import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../auth/state/session_scope.dart';
-import '../../groups/screens/groups_screen.dart';
 import '../../groups/screens/managed_groups_screen.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -42,7 +41,6 @@ class _AccountScreenState extends State<AccountScreen> {
     final account = session.account!;
     return AppPage(
       title: 'Your account',
-      isDemo: false,
       children: [
         PageHeader(
           title: account.displayName == null
@@ -122,8 +120,8 @@ class _AccountScreenState extends State<AccountScreen> {
         const SizedBox(height: 24),
         const InfoNote(
           text:
-              'Your groups and participants are saved. Bills are not connected '
-              'in the app yet. The separate demo uses synthetic data.',
+              'Manage saved groups, invitations and shared HKD bills. '
+              'The app records expenses; it does not transfer or verify payments.',
         ),
         const SizedBox(height: 16),
         FilledButton.icon(
@@ -136,15 +134,6 @@ class _AccountScreenState extends State<AccountScreen> {
                 ),
           icon: const Icon(Icons.groups_outlined),
           label: const Text('Your groups'),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: session.busy
-              ? null
-              : () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(builder: (_) => const GroupsScreen()),
-                ),
-          child: const Text('Explore demo groups'),
         ),
         TextButton.icon(
           onPressed: session.busy ? null : session.signOut,

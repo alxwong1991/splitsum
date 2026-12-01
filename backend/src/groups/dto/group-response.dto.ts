@@ -10,6 +10,11 @@ export class GroupResponseDto {
   @ApiProperty({ enum: ['owner', 'member'] })
   role: 'owner' | 'member';
 
+  @ApiProperty({
+    description: 'Permanently locks bill editing/deletion when true.',
+  })
+  hasEverHadSettlement: boolean;
+
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   selfParticipantId: string | null;
 
