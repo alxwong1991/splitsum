@@ -153,7 +153,7 @@ class _GroupInvitationsScreenState extends State<GroupInvitationsScreen>
             const InfoNote(
               text:
                   'They choose a group name when accepting and join with '
-                  'read-only access. Invitations appear in the app only; '
+                  'access to add and view bills. The owner manages edits and deletions. Invitations appear in the app only; '
                   'no email or phone push is sent. Emails are not verified yet.',
             ),
             const SizedBox(height: 16),

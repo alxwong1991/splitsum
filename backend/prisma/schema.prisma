@@ -92,19 +92,24 @@ enum NotificationType {
   INVITATION_RECEIVED
   INVITATION_ACCEPTED
   INVITATION_DECLINED
+  BILL_CREATED
 }
 
 model Notification {
   id           String           @id @default(uuid()) @db.Uuid
   recipientId  String           @db.Uuid
-  invitationId String           @db.Uuid
+  invitationId String?          @db.Uuid
+  billId       String?          @db.Uuid
+  actorName    String?          @db.VarChar(80)
   type         NotificationType
   createdAt    DateTime         @default(now()) @db.Timestamptz(3)
   readAt       DateTime?        @db.Timestamptz(3)
   recipient    Account          @relation(fields: [recipientId], references: [id], onDelete: Restrict)
-  invitation   GroupInvitation  @relation(fields: [invitationId], references: [id], onDelete: Restrict)
+  invitation   GroupInvitation? @relation(fields: [invitationId], references: [id], onDelete: Restrict)
+  bill         Bill?            @relation(fields: [billId], references: [id], onDelete: Restrict)
 
   @@unique([invitationId, type])
+  @@unique([billId, recipientId, type])
   @@index([recipientId, createdAt, id])
   @@index([recipientId, readAt])
 }
@@ -124,6 +129,7 @@ model Bill {
   payer              Participant         @relation("BillPayer", fields: [groupId, payerId], references: [groupId, id], onDelete: Restrict, onUpdate: NoAction)
   shares             BillShare[]
   idempotencyRequest IdempotencyRequest?
+  notifications      Notification[]
 
   @@unique([groupId, id])
   @@index([groupId, billDate, createdAt])

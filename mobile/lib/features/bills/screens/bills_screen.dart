@@ -101,7 +101,7 @@ class _BillsScreenState extends State<BillsScreen> with WidgetsBindingObserver {
             error: controller.error,
             onRetry: controller.load,
           ),
-          if (controller.groupDetail?.group.isOwner == true) ...[
+          if (controller.groupDetail != null) ...[
             FilledButton.icon(
               onPressed:
                   controller.canCreate &&
@@ -119,9 +119,10 @@ class _BillsScreenState extends State<BillsScreen> with WidgetsBindingObserver {
               const InfoNote(
                 text: 'Add yourself or invite participants before recording a bill.',
               ),
-          ] else if (controller.groupDetail != null)
+          ],
+          if (controller.groupDetail?.group.isOwner == false)
             const InfoNote(
-              text: 'You can view bills. Only the group owner can add or change them.',
+              text: 'You can add and view bills. Only the group owner can edit or delete them.',
             ),
           const SectionTitle('Bill history'),
           if (controller.bills?.isEmpty == true)

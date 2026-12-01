@@ -17,8 +17,19 @@ export class NotificationResponseDto {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   readAt: Date | null;
 
-  @ApiProperty({ format: 'uuid' })
-  invitationId: string;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  invitationId: string | null;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  billId: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Recorder group-specific name at bill creation, or Group owner if no self name is set.',
+  })
+  actorName: string | null;
 
   @ApiProperty({ format: 'uuid' })
   groupId: string;
@@ -28,10 +39,11 @@ export class NotificationResponseDto {
 
   @ApiProperty({
     enum: InvitationStatus,
+    nullable: true,
     description:
       'Current invitation status, not its status at notification creation.',
   })
-  invitationStatus: InvitationStatus;
+  invitationStatus: InvitationStatus | null;
 
   @ApiProperty({
     type: String,

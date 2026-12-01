@@ -42,7 +42,13 @@ export class BillsController {
 
   @Post()
   @Header('Cache-Control', 'no-store')
-  @ApiOperation({ summary: 'Create an equally split HKD bill' })
+  @ApiOperation({
+    summary: 'Create an equally split HKD bill',
+    description:
+      'Group owners and active accepted members can create bills. ' +
+      'Other active members and the owner receive an in-app notification. ' +
+      'Only the owner can edit or delete bills.',
+  })
   @ApiHeader({
     name: 'Idempotency-Key',
     required: true,

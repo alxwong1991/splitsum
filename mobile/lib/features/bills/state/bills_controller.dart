@@ -30,9 +30,10 @@ class BillsController extends ChangeNotifier {
       !busy &&
       !needsRefresh &&
       error == null &&
-      groupDetail?.group.isOwner == true;
+      groupDetail != null;
   bool get canEdit =>
       canCreate &&
+      groupDetail!.group.isOwner &&
       !needsRefresh &&
       bill != null &&
       !groupDetail!.group.hasEverHadSettlement;

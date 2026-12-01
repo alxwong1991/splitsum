@@ -11,7 +11,7 @@ import {
 } from '../common/idempotency';
 import { PrismaService } from '../database/prisma.service';
 import { Prisma } from '../generated/prisma/client';
-import { lockOwnedGroup } from '../groups/group-lock';
+import { lockAccessibleGroup, lockOwnedGroup } from '../groups/group-lock';
 import { accessibleGroup } from '../groups/group-access';
 import { CreateBillDto } from './dto/create-bill.dto';
 import { UpdateBillDto } from './dto/update-bill.dto';
@@ -63,7 +63,7 @@ export class BillsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(
-    ownerId: string,
+    accountId: string,
     groupId: string,
     key: string | undefined,
     body: CreateBillDto,
@@ -82,11 +82,17 @@ export class BillsService {
     });
 
     const result = await this.prisma.$transaction(async (tx) => {
-      await lockAccountForIdempotency(tx, ownerId);
-      await lockOwnedGroup(tx, ownerId, normalizedGroupId);
+      await lockAccountForIdempotency(tx, accountId);
+      await lockAccessibleGroup(tx, accountId, normalizedGroupId);
 
       const previous = await tx.idempotencyRequest.findUnique({
-        where: { ownerId_operation_key: { ownerId, operation, key: retryKey } },
+        where: {
+          ownerId_operation_key: {
+            ownerId: accountId,
+            operation,
+            key: retryKey,
+          },
+        },
         select: { payload: true, billId: true },
       });
       if (previous) {
@@ -102,7 +108,7 @@ export class BillsService {
           where: {
             id: previous.billId,
             groupId: normalizedGroupId,
-            group: { ownerId },
+            group: accessibleGroup(accountId),
           },
           select: { ...billSelect, deletedAt: true },
         });
@@ -128,8 +134,15 @@ export class BillsService {
       });
       await this.createShares(tx, normalizedGroupId, bill.id, shares);
       await tx.idempotencyRequest.create({
-        data: { ownerId, operation, key: retryKey, payload, billId: bill.id },
+        data: {
+          ownerId: accountId,
+          operation,
+          key: retryKey,
+          payload,
+          billId: bill.id,
+        },
       });
+      await this.notifyBillCreated(tx, normalizedGroupId, bill.id, accountId);
       return tx.bill.findUniqueOrThrow({
         where: { id: bill.id },
         select: billSelect,
@@ -332,5 +345,48 @@ export class BillsService {
         amountCents: share.amountCents,
       })),
     });
+  }
+
+  private async notifyBillCreated(
+    tx: Prisma.TransactionClient,
+    groupId: string,
+    billId: string,
+    accountId: string,
+  ) {
+    const group = await tx.group.findUniqueOrThrow({
+      where: { id: groupId },
+      select: {
+        ownerId: true,
+        selfParticipant: { select: { name: true } },
+        participants: {
+          where: { archived: false, accountId: { not: null } },
+          select: { accountId: true, name: true },
+        },
+      },
+    });
+    const actorName =
+      accountId === group.ownerId
+        ? (group.selfParticipant?.name ?? 'Group owner')
+        : group.participants.find((person) => person.accountId === accountId)
+            ?.name;
+    if (!actorName)
+      throw new InternalServerErrorException(
+        'Bill recorder membership is invalid.',
+      );
+    const recipients = new Set([group.ownerId]);
+    for (const person of group.participants) {
+      if (person.accountId !== null) recipients.add(person.accountId);
+    }
+    recipients.delete(accountId);
+    if (recipients.size > 0) {
+      await tx.notification.createMany({
+        data: [...recipients].map((recipientId) => ({
+          recipientId,
+          billId,
+          type: 'BILL_CREATED' as const,
+          actorName,
+        })),
+      });
+    }
   }
 }

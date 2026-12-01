@@ -173,7 +173,11 @@ class _ManagedGroupsScreenState extends State<ManagedGroupsScreen>
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
-                            Text(group.isOwner ? 'Owner' : 'Read-only member'),
+                            Text(
+                              group.isOwner
+                                  ? 'Owner'
+                                  : 'Member - can add bills',
+                            ),
                           ],
                         ),
                       ),

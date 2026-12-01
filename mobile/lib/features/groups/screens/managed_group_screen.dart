@@ -186,7 +186,9 @@ class _ManagedGroupScreenState extends State<ManagedGroupScreen>
                   )
                 else
                   const InfoNote(
-                    text: 'You are a read-only member. Only the owner can make changes.',
+                    text:
+                        'You can add and view bills. Only the owner manages the group, '
+                        'bill edits/deletions and settlements.',
                   ),
                 const SectionTitle('Participants'),
                 Text(
@@ -245,11 +247,7 @@ class _ManagedGroupScreenState extends State<ManagedGroupScreen>
                 FilledButton.icon(
                   onPressed: disabled ? null : _openBills,
                   icon: const Icon(Icons.receipt_long_outlined),
-                  label: Text(
-                    current.group.isOwner
-                        ? 'View bills / add bill'
-                        : 'View bills',
-                  ),
+                  label: const Text('View bills / add bill'),
                 ),
               ],
             ],

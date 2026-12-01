@@ -159,8 +159,9 @@ class _AddBillScreenState extends State<AddBillScreen> {
       final detail = controller.groupDetail;
       final editing = _original != null;
       final allowed =
-          detail?.group.isOwner == true &&
-          (!editing || !detail!.group.hasEverHadSettlement);
+          detail != null &&
+          (!editing ||
+              (detail.group.isOwner && !detail.group.hasEverHadSettlement));
       final enabled =
           allowed &&
           !controller.loading &&
@@ -205,7 +206,7 @@ class _AddBillScreenState extends State<AddBillScreen> {
             if (!allowed)
               const InfoNote(
                 text:
-                    'Bill changes are unavailable. Only the owner can save bills; '
+                    'Bill changes are unavailable. Only the owner can edit bills; '
                     'settlement history permanently locks editing and deletion.',
               ),
             Form(

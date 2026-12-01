@@ -213,13 +213,14 @@ Do not expose the development server to the public internet.
    unlinked names can still be renamed or archived.
 5. On another signed-in account, open **Your groups → Invitations & notifications**.
    Accept under **Invites**, choosing a group-specific name, or decline. Returning
-   to groups refreshes the list. Joined groups expose read-only member controls.
+   to groups refreshes the list. Joined members can add and view bills; group
+   management and bill editing/deletion remain owner-only.
 6. The owner can refresh their notification inbox to see the response. Read
    notifications separately from answering invitations. Refresh or reopen the
    inbox for new updates; there is no phone push.
-7. Open a group → **View bills / add bill** to view history. Owners can save a
+7. Open a group → **View bills / add bill** to view history. Owners and active members can save a
    bill with one payer and selected equal-share participants, then view exact
-   backend-calculated shares. Members can read saved bills.
+   backend-calculated shares. Other active accounts receive an in-app notification.
 8. Owners can edit/delete from bill details before the group has any settlement
    history. Demo buttons, synthetic sample groups/bills, and draft-only pages
    have been removed. All bill screens now use authenticated backend APIs.
@@ -239,8 +240,9 @@ group owner and accepted members, trimmed, and 1-80 characters.
 ### Groups and Participants API
 
 These backend endpoints require a bearer token. Owners manage the group;
-accepted members can read it. The mobile app shows role-aware controls: only
-owners can rename groups, manage participants, or send/cancel invitations.
+accepted members can read it and add bills. The mobile app shows role-aware
+controls: only owners can rename groups, manage participants, send/cancel
+invitations, edit/delete bills, or record settlements.
 
 | Method | Path | JSON body |
 | --- | --- | --- |
@@ -294,7 +296,9 @@ invitation returns the existing one; cancelled or declined invitations can be
 sent again. A group can have only one participant per registered account.
 
 Accepted members can read the group, participants, all bills, balances, and
-settlements. Only the owner can change them. Group responses include `role`
+settlements, and can create new bills. Only the owner can manage the group,
+edit/delete bills (including member-created bills), or record settlements.
+Group responses include `role`
 (`owner` or `member`), the viewer's `selfParticipantId`, and
 `hasEverHadSettlement` so the mobile UI can explain the permanent edit/delete lock.
 
@@ -321,6 +325,20 @@ notification for the group owner, identifying the invited account by email.
 Notifications are persisted in PostgreSQL in the same transaction as the
 invitation change; retrying the same action does not create duplicates.
 
+New bills also create `BILL_CREATED` notifications for the group owner and every
+active account-linked member except the recorder, regardless of who paid or was
+included in the split. Pending invitees, archived members, and unlinked named
+participants do not receive them. Bill creation, equal shares, retry records and
+notification fan-out commit together; replaying a creation request does not
+send another notification.
+
+Bill notifications identify the recorder using their group-specific name at
+creation, not their private account display name/email. An owner with no self
+participant is labelled `Group owner`. Notifications describe a historical
+creation event; editing or deleting a bill does not generate another notification
+or remove the original. No bill amounts/descriptions are exposed through this
+notification; **View group bills** still requires current group access.
+
 All endpoints require a bearer token and only expose the current account's inbox:
 
 | Method | Path | Purpose |
@@ -331,8 +349,10 @@ All endpoints require a bearer token and only expose the current account's inbox
 
 Listing returns `{"items":[...],"nextCursor":null}`. Pass a non-null
 `nextCursor` as `before` to fetch the next page. The default limit is 20 and the
-maximum is 100. Notifications include the invitation ID, current invitation
-status and group name, type, creation time, and nullable `readAt`. Only owner
+maximum is 100. Notifications include group ID/name, type, creation time, and
+nullable `readAt`. Invitation notifications include the invitation ID and current
+invitation status; bill notifications instead include `billId` and `actorName`,
+with null invitation fields. Only owner
 response notifications expose `inviteeEmail`; incoming invitation notifications
 do not expose the owner's email or private display name.
 
@@ -362,9 +382,12 @@ No tests were added or run for the mobile integration.
 
 ### Bills API
 
-These endpoints require a bearer token. Owners create bills; owners and accepted
-members can read them. Create participants first; their IDs are returned in
-group details.
+These endpoints require a bearer token. Owners and active accepted members can
+create/read bills. Only the owner edits/deletes any bill, including bills entered
+by members. Create participants first; their IDs are returned in group details.
+The recorder need not be the payer or be included in the split. Creation retry
+keys are scoped to the recording account, so different accounts may use the same
+key without sharing a request.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -435,8 +458,9 @@ version checks and settlement-lock controls.
 ### Mobile Bill Workflow
 
 Open **Your groups → a group → View bills / add bill**. History and details come
-from the backend. Owners can create, edit, and delete; accepted members have
-read-only controls. The form uses participant IDs, distinguishes duplicate names
+from the backend. Owners can create, edit, and delete; active accepted members
+can create and read bills, but cannot edit/delete even their own submissions.
+The form uses participant IDs, distinguishes duplicate names
 by participant order, starts on today's date, and converts HKD decimal input
 directly into integer cents without floating-point arithmetic. Exact shares and
 rounding come from the saved server response, not a local preview.

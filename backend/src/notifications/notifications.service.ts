@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { Prisma } from '../generated/prisma/client';
 import { ListNotificationsQueryDto } from './dto/list-notifications-query.dto';
@@ -9,6 +13,9 @@ const notificationSelect = {
   createdAt: true,
   readAt: true,
   invitationId: true,
+  billId: true,
+  actorName: true,
+  bill: { select: { groupId: true, group: { select: { name: true } } } },
   invitation: {
     select: {
       groupId: true,
@@ -23,7 +30,22 @@ type SelectedNotification = Prisma.NotificationGetPayload<{
   select: typeof notificationSelect;
 }>;
 
-function response({ invitation, ...notification }: SelectedNotification) {
+function response({ invitation, bill, ...notification }: SelectedNotification) {
+  if (notification.type === 'BILL_CREATED') {
+    if (!bill || !notification.actorName) {
+      throw new InternalServerErrorException('Invalid bill notification.');
+    }
+    return {
+      ...notification,
+      groupId: bill.groupId,
+      groupName: bill.group.name,
+      invitationStatus: null,
+      inviteeEmail: null,
+    };
+  }
+  if (!invitation) {
+    throw new InternalServerErrorException('Invalid invitation notification.');
+  }
   return {
     ...notification,
     groupId: invitation.groupId,

@@ -6,6 +6,7 @@ import '../../../shared/widgets/info_note.dart';
 import '../../../shared/widgets/page_header.dart';
 import '../../groups/widgets/group_name_dialog.dart';
 import '../../groups/widgets/groups_status.dart';
+import '../../bills/screens/bills_screen.dart';
 import '../../invitations/models/invitation.dart';
 import '../models/app_notification.dart';
 import '../state/notifications_controller.dart';
@@ -87,7 +88,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       SnackBar(
         content: Text(
           accept
-              ? 'Joined $groupName with read-only access. Owner notified.'
+              ? 'Joined $groupName. You can now add bills. Owner notified.'
               : 'Invitation declined. Owner notified.',
         ),
       ),
@@ -181,7 +182,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                       const SizedBox(height: 8),
                       const Text(
                         'Join to view participants, bills and balances. '
-                        'Only the owner can make changes.',
+                        'You can add bills; the owner manages edits and deletions.',
                       ),
                       ..._responseActions(invitation.id, invitation.groupName),
                     ],
@@ -224,6 +225,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>
 
   Widget _notificationCard(AppNotification notification) {
     final incoming = notification.type == NotificationType.received;
+    final isBill = notification.type == NotificationType.billCreated;
     final canRespond =
         incoming &&
         notification.invitationStatus == InvitationStatus.pending &&
@@ -238,7 +240,11 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           Row(
             children: [
               Icon(
-                incoming ? Icons.mail_outline : Icons.reply_outlined,
+                isBill
+                    ? Icons.receipt_long_outlined
+                    : incoming
+                    ? Icons.mail_outline
+                    : Icons.reply_outlined,
                 color: colors.primary,
               ),
               const SizedBox(width: 12),
@@ -268,19 +274,31 @@ class _NotificationsScreenState extends State<NotificationsScreen>
           ),
           const SizedBox(height: 8),
           Text(
-            incoming
-                ? 'You were invited to join this group with read-only access.'
+            isBill
+                ? '${notification.actorName} recorded a bill in this group.'
+                : incoming
+                ? 'You were invited to join this group. Members can add bills.'
                 : '${notification.inviteeEmail} ${notification.type == NotificationType.accepted ? 'accepted' : 'declined'} your invitation.',
           ),
           const SizedBox(height: 8),
           Text(date, style: TextStyle(color: colors.onSurfaceVariant)),
           if (canRespond)
             ..._responseActions(
-              notification.invitationId,
+              notification.invitationId!,
               notification.groupName,
             )
           else if (incoming)
-            Text('Current status: ${notification.invitationStatus.label}'),
+            Text('Current status: ${notification.invitationStatus!.label}'),
+          if (isBill)
+            TextButton.icon(
+              onPressed: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => BillsScreen(groupId: notification.groupId),
+                ),
+              ),
+              icon: const Icon(Icons.receipt_long_outlined),
+              label: const Text('View group bills'),
+            ),
           if (notification.readAt == null)
             TextButton.icon(
               onPressed: controller.canChange
