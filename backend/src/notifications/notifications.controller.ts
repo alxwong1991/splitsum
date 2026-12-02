@@ -1,7 +1,10 @@
 import {
   Controller,
+  Delete,
   Get,
   Header,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -10,6 +13,8 @@ import {
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
+  ApiConflictResponse,
+  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -69,5 +74,25 @@ export class NotificationsController {
     @Param('notificationId', ParseUUIDPipe) notificationId: string,
   ) {
     return this.notifications.markRead(user.id, notificationId);
+  }
+
+  @Delete(':notificationId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Permanently delete one of your read notifications',
+    description: 'Does not change the related invitation or bill.',
+  })
+  @ApiNoContentResponse({ description: 'Read notification deleted.' })
+  @ApiBadRequestResponse({ description: 'Invalid notification ID.' })
+  @ApiNotFoundResponse({ description: 'Notification not found in your inbox.' })
+  @ApiConflictResponse({
+    description: 'Mark the notification as read before deleting it.',
+  })
+  remove(
+    @CurrentUser() user: UserResponseDto,
+    @Param('notificationId', ParseUUIDPipe) notificationId: string,
+  ) {
+    return this.notifications.remove(user.id, notificationId);
   }
 }

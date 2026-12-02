@@ -29,6 +29,35 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   bool _unreadOnly = false;
   NotificationsController get controller => widget.controller;
 
+  Future<void> _delete(AppNotification notification) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete notification?'),
+        content: const Text(
+          'This permanently removes the notification from your inbox. '
+          'It does not delete a bill or accept, decline, or cancel an invitation. '
+          'Pending invitations remain available under Invites.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    final removed = await controller.remove(notification.id);
+    if (!mounted || !removed) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Notification deleted.')));
+  }
+
   Future<void> _respond(String id, String groupName, bool accept) async {
     String? name;
     if (accept) {
@@ -296,6 +325,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   : null,
               icon: const Icon(Icons.done),
               label: const Text('Mark as read'),
+            )
+          else
+            TextButton.icon(
+              onPressed: controller.canChange
+                  ? () => _delete(notification)
+                  : null,
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Delete notification'),
             ),
         ],
       ),

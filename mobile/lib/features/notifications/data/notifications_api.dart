@@ -38,4 +38,8 @@ class NotificationsApi {
   Future<void> markRead(String token, String id) async {
     await client.request('PATCH', '/notifications/$id/read', token: token);
   }
+
+  Future<void> remove(String token, String id) async {
+    await client.request('DELETE', '/notifications/$id', token: token);
+  }
 }

@@ -102,6 +102,8 @@ class NotificationsController extends ChangeNotifier {
   Future<bool> markRead(String id) =>
       _change((token) => api.markRead(token, id));
 
+  Future<bool> remove(String id) => _change((token) => api.remove(token, id));
+
   Future<bool> _change(Future<void> Function(String) action) async {
     if (!canChange) return false;
     busy = true;

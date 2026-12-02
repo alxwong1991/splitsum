@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Injectable,
   InternalServerErrorException,
   NotFoundException,
@@ -96,6 +97,27 @@ export class NotificationsService {
       where: { recipientId: accountId, readAt: null },
     });
     return { count };
+  }
+
+  async remove(accountId: string, notificationId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const deleted = await tx.notification.deleteMany({
+        where: {
+          id: notificationId,
+          recipientId: accountId,
+          readAt: { not: null },
+        },
+      });
+      if (deleted.count > 0) return;
+      const notification = await tx.notification.findFirst({
+        where: { id: notificationId, recipientId: accountId },
+        select: { id: true },
+      });
+      if (!notification) throw new NotFoundException('Notification not found.');
+      throw new ConflictException(
+        'Mark the notification as read before deleting it.',
+      );
+    });
   }
 
   async markRead(accountId: string, notificationId: string) {

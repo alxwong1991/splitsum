@@ -356,6 +356,7 @@ All endpoints require a bearer token and only expose the current account's inbox
 | GET | `/notifications?limit=20&before=<notification-uuid>` | Newest-first page; omit `before` for the first page |
 | GET | `/notifications/unread-count` | Return `{"count":3}` |
 | PATCH | `/notifications/{notificationId}/read` | Mark one notification read; repeated calls preserve the original read time |
+| DELETE | `/notifications/{notificationId}` | Permanently delete one read notification from your inbox; returns 204 |
 
 Listing returns `{"items":[...],"nextCursor":null}`. Pass a non-null
 `nextCursor` as `before` to fetch the next page. The default limit is 20 and the
@@ -373,9 +374,18 @@ Always use the current invitation status to decide whether to show actions:
 cancelled or already answered invitations remain in notification history.
 Historical notifications do not grant group access.
 
+Only read notifications can be deleted (unread ones return 409). Notifications
+belonging to another account, missing notifications, and repeated deletions return
+404. Deleting a notification does not change its invitation, bill, or anyone else's
+inbox, and does not change the unread count. Mobile shows **Delete notification**
+on read cards with confirmation, then refreshes the inbox from its first page.
+Pending invitations remain under **Invites**, even if their notification is deleted.
+If another device deletes a pagination cursor, refresh the inbox after the 404
+to start pagination again.
+
 This is REST-based in-app delivery only: clients must fetch/refresh the inbox.
 There is no push, email, WebSocket, cancellation notification, or notification
-expiry/deletion. Existing invitations are not backfilled; pending ones remain
+automatic expiry or bulk deletion. Existing invitations are not backfilled; pending ones remain
 available through `GET /invitations`. Notification behavior has not been tested.
 
 The signed-in **Activity** bottom tab contains notifications and invitations,
