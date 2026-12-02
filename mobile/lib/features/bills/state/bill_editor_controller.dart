@@ -48,7 +48,7 @@ class BillEditorController extends ChangeNotifier {
       completed = true;
       return result;
     } on ApiException catch (failure) {
-      if (failure.outcomeUnknown && original == null) {
+      if (original == null && (failure.outcomeUnknown || _pending != null)) {
         _pending = request;
         error =
             '${failure.message} The bill may have saved. Retry the same save below; '

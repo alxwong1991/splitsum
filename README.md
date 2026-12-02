@@ -8,7 +8,8 @@ bill workflow before introducing AI-assisted receipt entry.
 invitations, in-app notifications, and manual HKD bill entry/history/details/editing/
 deletion, balances, and manual settlements connect the mobile app to the backend.
 Plain-text summaries connect the backend to mobile preview, native iOS/Android
-sharing, and copying. Recent financial/sharing flows remain untested.
+sharing, and copying. The core manual workflow has focused automated coverage;
+native sharing and broader edge cases still need validation.
 Receipt scanning is not implemented.
 
 ## Tech Stack
@@ -320,8 +321,9 @@ Group responses include `role`
 **Important:** Email addresses are not verified. An account email does not prove
 the person owns that address, and the invitation endpoint can reveal whether an
 email is registered despite its basic rate limit. Do not rely on this for
-sensitive data or public deployment. Invitation flow and role enforcement have
-not yet been tested. Mobile role controls are a convenience, not an authorization
+sensitive data or public deployment. Core tests cover invitation acceptance,
+member permissions, pending-account exclusion, and archive revocation; broader
+invitation scenarios remain untested. Mobile role controls are not an authorization
 boundary; the backend enforces access on every protected request.
 
 ### In-App Notifications API
@@ -476,8 +478,9 @@ bill, without restoring the original values.
 Bill edits/deletions and settlement recording use the same group lock. Reads
 of bills and shares use a consistent snapshot so an edit cannot expose a
 partially recalculated split. Apply migrations with `cd backend` then
-`npm run db:deploy` before running the updated backend. These new write flows
-have not been tested. Mobile editing/deletion now uses these endpoints, including
+`npm run db:deploy` before running the updated backend. Core database tests cover
+versioned edits, soft deletion, deleted-bill retries, and settlement locks.
+Mobile editing/deletion uses these endpoints, including
 version checks and settlement-lock controls.
 
 ### Mobile Bill Workflow
@@ -500,7 +503,8 @@ before another change. Reloading a form asks before discarding unsaved changes.
 
 The demo navigation, prototype data, sample details and preview-only draft
 pages have been removed. Obsolete demo-only widget checks/navigation assertions
-were removed alongside them; no new tests were added and none were run.
+were removed alongside them. A focused mobile workflow test now covers error
+recovery, bill form validation, payer exclusion, saved shares, and summary preview.
 Balances, settlements, and summary preview/sharing are connected to mobile.
 
 ### Mobile UI Organization
@@ -546,10 +550,10 @@ settlement; different input with that key returns 409. Editing or deleting
 settlements is deferred. Once a settlement has existed, the group is permanently
 marked for the bill editing/deletion lock.
 
-These APIs record payments; they do not transfer money or verify payment. The
-new group, bill, balance, and settlement endpoints and mobile group integration
-have not yet been tested. Add financial and ownership tests before relying on
-them.
+These APIs record payments; they do not transfer money or verify payment.
+Focused PostgreSQL-backed tests cover the core group/bill/settlement workflow,
+direct debts, retries, overpayments, edits/deletion, and access boundaries.
+This is not exhaustive financial or concurrency coverage.
 
 ### Mobile Balances and Settlements
 
@@ -580,7 +584,8 @@ are memory-only and are lost on leaving, logout, or app termination.
 Loading, empty, access, and API error states are shown explicitly. Balance/history
 reads use separate API requests, so another user's concurrent bill may require
 refreshing; the backend rechecks the direct debt transactionally when recording.
-No tests were added or run for this mobile integration.
+Focused mobile tests cover integer-cent input and settlement retry/duplicate-save
+protection. The settlement form still needs device-level validation.
 
 ### Share Summaries API
 
@@ -623,8 +628,8 @@ Summaries expose only group-visible names and financial figures, not account
 emails, private display names, tokens, or invitation details. The backend adds no
 public links, stored summaries, automatic sending, dependencies, or database
 migrations. Once text is shared outside the app, access cannot be revoked;
-it is a dated snapshot and may become stale. No tests were added or run for
-this backend feature.
+it is a dated snapshot and may become stale. Core database tests verify summary
+amounts after settlements, deleted-bill exclusion, archived labels, and access.
 
 ### Mobile Summary Preview and Sharing
 
@@ -652,9 +657,9 @@ copy option; a dismissed share sheet is not an error and does not imply delivery
 Sharing/copying blocks repeat taps, navigation, and account shortcuts while active.
 A platform share result is not proof of delivery or payment.
 
-No tests were added or run for this mobile integration. Device share-sheet
-behavior, cancellation, clipboard permissions, and end-to-end access/financial
-flows still require validation before treating Stage 1 as complete.
+A focused widget test covers loading the backend summary preview from a group.
+Device share-sheet behavior, cancellation, clipboard permissions, and broader
+end-to-end flows still require validation before treating Stage 1 as complete.
 
 <details>
 <summary>Authentication and security notes</summary>
@@ -670,22 +675,49 @@ tokens remain valid until expiry. Auth endpoints have basic IP rate limits.
 
 ## Tests
 
+### Minimal Core Checks
+
+Run the small core selection without the broader suites:
+
 ```bash
 # From backend/
-npm test -- --runInBand
-npm run test:e2e
-npm run build
-npm run lint
+npm run db:test:deploy
+npm test -- --runInBand --runTestsByPath src/bills/equal-split.spec.ts
+npm run test:e2e -- --runTestsByPath test/manual-workflow.e2e-spec.ts
 
 # From mobile/
-flutter analyze
-flutter test
+flutter test --no-pub test/core_workflow_test.dart
+flutter test --no-pub test/auth_session_test.dart \
+  --plain-name 'registration -> private name -> sign out'
 ```
 
 Backend integration tests require migrated `splitsum_test` and refuse other
 database names. Use synthetic data; never run tests against production.
-Coverage includes split rounding, authentication, ownership boundaries,
-database rollback, API errors, session handling, forms, and layouts.
+The core suite cleans up only its own synthetic accounts/groups; no database
+reset or development-data deletion is needed. It overrides rate limiting, not
+authentication, permissions, validation, or persistence.
+
+This selection passes **33 checks**: 25 existing split cases, 3 database-backed
+workflow scenarios, 4 mobile core tests, and 1 existing auth widget smoke test.
+It covers registration/login, group creation/invitation acceptance, bill
+persistence/shares/history, payer exclusion, direct balances across bills,
+partial/full settlements, overpayment rejection, concurrent identical retries,
+owner/member access, invalid inputs, stale edits, soft deletion, settlement
+locks, and summary generation/preview. It also guards bill and settlement retry
+keys/payloads through an uncertain result followed by a failed retry, and
+prevents duplicate in-flight/completed submissions on mobile.
+
+The retry tests exposed and fixed a bill creation bug that discarded the pending
+payload/key after a subsequent definite failure, allowing a later save to use a
+new key. Jest was upgraded to 30 to load the installed NestJS 12 ESM dependencies
+from the existing CommonJS test setup; the application module format is unchanged.
+Use the documented Node.js 24.11+ runtime for this mixed-module support.
+
+Broader suites remain available with `npm test -- --runInBand`,
+`npm run test:e2e`, and `flutter test`, but were not run as part of this minimal
+pass. Not covered here: device/native sharing, full invitation/inbox lifecycles,
+visual/accessibility matrices, exhaustive races, or injected mid-write rollback.
+Backend lint/type-check/build and Flutter analysis also pass.
 
 ### Stop Local Services
 
