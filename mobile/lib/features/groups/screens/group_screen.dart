@@ -9,10 +9,14 @@ import '../../bills/screens/add_bill_screen.dart';
 import '../../bills/screens/bill_details_screen.dart';
 import '../../bills/state/bills_controller.dart';
 import '../../bills/widgets/bill_history.dart';
+import '../../settlements/models/settlement.dart';
+import '../../settlements/screens/record_settlement_screen.dart';
+import '../../settlements/state/settlements_controller.dart';
+import '../../settlements/widgets/balances_panel.dart';
 import '../state/groups_controller.dart';
 import '../widgets/group_people_panel.dart';
 
-enum _GroupTab { bills, people }
+enum _GroupTab { bills, balances, people }
 
 class GroupScreen extends StatefulWidget {
   const GroupScreen({super.key, required this.groupId});
@@ -25,6 +29,7 @@ class GroupScreen extends StatefulWidget {
 class _GroupScreenState extends State<GroupScreen> with WidgetsBindingObserver {
   BillsController? _bills;
   GroupsController? _groups;
+  SettlementsController? _settlements;
   _GroupTab _tab = _GroupTab.bills;
 
   @override
@@ -38,11 +43,16 @@ class _GroupScreenState extends State<GroupScreen> with WidgetsBindingObserver {
     super.didChangeDependencies();
     final session = SessionScope.of(context)!;
     _groups ??= GroupsController(session);
+    _settlements ??= SettlementsController(session, widget.groupId);
     _bills ??= BillsController(session, widget.groupId)..load();
   }
 
   Future<void> _refresh() async {
-    if (_groups!.busy || _groups!.loading || _bills!.busy || _bills!.loading) {
+    if (_groups!.busy ||
+        _groups!.loading ||
+        _bills!.busy ||
+        _bills!.loading ||
+        _settlements!.loading) {
       return;
     }
     if (_groups!.needsRefresh || _groups!.error != null) {
@@ -50,6 +60,7 @@ class _GroupScreenState extends State<GroupScreen> with WidgetsBindingObserver {
       if (!mounted) return;
     }
     await _bills!.load();
+    if (mounted && _tab == _GroupTab.balances) await _settlements!.load();
   }
 
   @override
@@ -65,6 +76,7 @@ class _GroupScreenState extends State<GroupScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _bills?.dispose();
     _groups?.dispose();
+    _settlements?.dispose();
     super.dispose();
   }
 
@@ -91,19 +103,40 @@ class _GroupScreenState extends State<GroupScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _record(DirectBalance debt) async {
+    final saved = await Navigator.of(context).push<Settlement>(
+      MaterialPageRoute<Settlement>(
+        builder: (_) =>
+            RecordSettlementScreen(controller: _settlements!, debt: debt),
+      ),
+    );
+    if (!mounted) return;
+    await _refresh();
+    if (mounted && saved != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Settlement recorded.')));
+    }
+  }
+
+  void _select(_GroupTab tab) {
+    setState(() => _tab = tab);
+    if (tab == _GroupTab.balances) _settlements!.load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final bills = _bills!;
     final groups = _groups!;
     return ListenableBuilder(
-      listenable: Listenable.merge([bills, groups]),
+      listenable: Listenable.merge([bills, groups, _settlements!]),
       builder: (context, _) {
         final detail = bills.groupDetail;
         final peopleCount = detail?.participants
             .where((person) => !person.archived)
             .length;
         final busy = bills.busy || groups.busy;
-        final loading = bills.loading || groups.loading;
+        final loading =
+            bills.loading || groups.loading || _settlements!.loading;
         final enabled =
             !busy &&
             !loading &&
@@ -124,7 +157,7 @@ class _GroupScreenState extends State<GroupScreen> with WidgetsBindingObserver {
             ],
             children: [
               RequestStatus(
-                loading: loading,
+                loading: bills.loading || groups.loading,
                 busy: busy,
                 error: groups.error ?? bills.error,
                 onRetry: _refresh,
@@ -138,23 +171,28 @@ class _GroupScreenState extends State<GroupScreen> with WidgetsBindingObserver {
                   icon: Icons.groups_outlined,
                   compact: true,
                 ),
-                SegmentedButton<_GroupTab>(
-                  segments: const [
-                    ButtonSegment(
-                      value: _GroupTab.bills,
-                      icon: Icon(Icons.receipt_long_outlined),
-                      label: Text('Bills'),
-                    ),
-                    ButtonSegment(
-                      value: _GroupTab.people,
-                      icon: Icon(Icons.people_outline),
-                      label: Text('People'),
-                    ),
-                  ],
-                  selected: {_tab},
-                  onSelectionChanged: busy
-                      ? null
-                      : (value) => setState(() => _tab = value.single),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SegmentedButton<_GroupTab>(
+                    segments: const [
+                      ButtonSegment(
+                        value: _GroupTab.bills,
+                        label: Text('Bills'),
+                      ),
+                      ButtonSegment(
+                        value: _GroupTab.balances,
+                        label: Text('Balances'),
+                      ),
+                      ButtonSegment(
+                        value: _GroupTab.people,
+                        label: Text('People'),
+                      ),
+                    ],
+                    selected: {_tab},
+                    onSelectionChanged: busy
+                        ? null
+                        : (value) => _select(value.single),
+                  ),
                 ),
                 const SizedBox(height: 20),
                 if (_tab == _GroupTab.bills)
@@ -163,7 +201,13 @@ class _GroupScreenState extends State<GroupScreen> with WidgetsBindingObserver {
                     enabled: enabled,
                     onAdd: _add,
                     onOpen: _open,
-                    onPeople: () => setState(() => _tab = _GroupTab.people),
+                    onPeople: () => _select(_GroupTab.people),
+                  )
+                else if (_tab == _GroupTab.balances)
+                  BalancesPanel(
+                    controller: _settlements!,
+                    enabled: enabled,
+                    onRecord: _record,
                   )
                 else
                   GroupPeoplePanel(

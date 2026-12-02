@@ -219,7 +219,7 @@ Do not expose the development server to the public internet.
 6. The owner can refresh their notification inbox to see the response. Read
    notifications separately from answering invitations. Refresh or reopen the
    inbox for new updates; there is no phone push.
-7. Groups open directly on **Bills**, with **People** alongside it. Owners and active members can save a
+7. Groups open directly on **Bills**, with **Balances** and **People** alongside it. Owners and active members can save a
    bill with one payer and selected equal-share participants, then view exact
    backend-calculated shares. Other active accounts receive an in-app notification.
 8. Owners can edit/delete from bill details before the group has any settlement
@@ -496,14 +496,15 @@ before another change. Reloading a form asks before discarding unsaved changes.
 The demo navigation, prototype data, sample details and preview-only draft
 pages have been removed. Obsolete demo-only widget checks/navigation assertions
 were removed alongside them; no new tests were added and none were run.
-Balances/settlements mobile screens and sharing remain pending.
+Balances and settlements are connected to mobile; text sharing remains pending.
 
 ### Mobile UI Organization
 
 The signed-in app shell owns the group-list and inbox controllers and refreshes
 them on tab selection or app resume. Tab state is retained while moving between
-Groups, Activity, and Account. Each group workspace owns its bill and participant
-management controllers; bill history and people management are separate widgets.
+Groups, Activity, and Account. Each group workspace owns its bill, participant,
+and settlement controllers; bill history, people management, and balances are
+separate widgets.
 Forms and bill details reuse the existing controllers and authenticated API layer.
 The old managed-group and standalone bills wrapper screens have been removed,
 and shared request/loading/error UI now lives with the other shared widgets.
@@ -544,6 +545,37 @@ These APIs record payments; they do not transfer money or verify payment. The
 new group, bill, balance, and settlement endpoints and mobile group integration
 have not yet been tested. Add financial and ownership tests before relying on
 them.
+
+### Mobile Balances and Settlements
+
+Open **Groups → a group → Balances** to view outstanding direct debts and
+settlement history from the backend. Owners and active accepted members can read
+both. Debts are shown separately in each direction without netting or rerouting,
+including debts involving archived participants. Participant order labels
+distinguish duplicate names, and the current user's participant is marked.
+
+Only the owner sees **Record settlement** on each debt. The form fixes the
+paying/receiving participants to that debt and accepts a partial payment or the
+full outstanding amount. It converts decimal HKD input directly to integer cents,
+rejects invalid amounts/overpayments locally, and leaves authoritative validation
+to NestJS. Each payment is limited to HKD 21,474,836.47; larger accumulated debts
+can be settled through multiple payments. The form warns that payments happen
+outside the app, settlements cannot be edited/deleted, and the first settlement
+permanently locks bill edits/deletions.
+
+Saving disables navigation/account shortcuts and prevents duplicate submissions.
+After an uncertain response, inputs freeze and **Retry same save** retains the
+original amount, participants, and `Idempotency-Key`, including if a later retry
+fails. Returning to balances or resuming the group screen refreshes server data;
+after recording, bill permissions are refreshed too. Rejected stale amounts
+require returning to refresh/review the debt. Leaving a form asks for confirmation;
+if a save was uncertain, check history before re-entering it. Form data/retry keys
+are memory-only and are lost on leaving, logout, or app termination.
+
+Loading, empty, access, and API error states are shown explicitly. Balance/history
+reads use separate API requests, so another user's concurrent bill may require
+refreshing; the backend rechecks the direct debt transactionally when recording.
+No tests were added or run for this mobile integration.
 
 <details>
 <summary>Authentication and security notes</summary>
@@ -611,8 +643,8 @@ need your Mac's reachable LAN address. Native requests do not require CORS.
 
 ## Next Steps and Financial Rules
 
-**Stage 1 next:** test financial and access rules, connect balances and
-settlements to mobile, then add text sharing.
+**Stage 1 next:** add text sharing, then complete financial/access and end-to-end
+testing and polish. Balances and settlements are now connected to mobile.
 **Stage 2 later:** receipt-total extraction with user review and manual fallback.
 No payment processing, public profile directory, collaborative editing, or
 currency conversion initially.

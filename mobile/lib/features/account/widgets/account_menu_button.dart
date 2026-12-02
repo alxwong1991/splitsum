@@ -10,8 +10,8 @@ Future<void> confirmSignOut(BuildContext context) async {
     builder: (context) => AlertDialog(
       title: const Text('Sign out?'),
       content: const Text(
-        'Unsaved form changes will be lost. If a bill save was uncertain, '
-        'check its history when you sign in again before recording it again.',
+        'Unsaved form changes will be lost. If a bill or settlement save was '
+        'uncertain, check its history when you sign in again before recording it again.',
       ),
       actions: [
         TextButton(
