@@ -6,8 +6,10 @@ bill workflow before introducing AI-assisted receipt entry.
 
 **Early development:** authentication, group/participant management, registered-user
 invitations, in-app notifications, and manual HKD bill entry/history/details/editing/
-deletion connect the mobile app to the backend. Balances and manual settlements
-remain backend-only. Receipt scanning is not implemented.
+deletion, balances, and manual settlements connect the mobile app to the backend.
+Plain-text summaries connect the backend to mobile preview, native iOS/Android
+sharing, and copying. Recent financial/sharing flows remain untested.
+Receipt scanning is not implemented.
 
 ## Tech Stack
 
@@ -225,6 +227,9 @@ Do not expose the development server to the public internet.
 8. Owners can edit/delete from bill details before the group has any settlement
    history. Demo buttons, synthetic sample groups/bills, and draft-only pages
    have been removed. All bill screens now use authenticated backend APIs.
+9. From any group tab, choose **Preview & share summary**. Review the backend
+   snapshot, then choose **Share summary** on iOS/Android or **Copy summary**.
+   The copied/shared text contains group-visible names and financial amounts.
 
 The bottom tabs provide direct access to **Groups**, **Activity**, and **Account**.
 Activity shows an unread badge. Every signed-in page also has an account menu
@@ -496,7 +501,7 @@ before another change. Reloading a form asks before discarding unsaved changes.
 The demo navigation, prototype data, sample details and preview-only draft
 pages have been removed. Obsolete demo-only widget checks/navigation assertions
 were removed alongside them; no new tests were added and none were run.
-Balances and settlements are connected to mobile; text sharing remains pending.
+Balances, settlements, and summary preview/sharing are connected to mobile.
 
 ### Mobile UI Organization
 
@@ -577,6 +582,80 @@ reads use separate API requests, so another user's concurrent bill may require
 refreshing; the backend rechecks the direct debt transactionally when recording.
 No tests were added or run for this mobile integration.
 
+### Share Summaries API
+
+`GET /groups/{groupId}/summary` requires a bearer token. The owner and active
+accepted members can generate a summary; pending invitees, archived members,
+and unrelated accounts cannot. An inaccessible or missing group returns 404;
+an invalid UUID returns 400. Responses use `Cache-Control: no-store`.
+
+The JSON response contains `groupId`, `currency` (`HKD`), an ISO UTC
+`generatedAt` timestamp, and `text` for mobile preview/sharing:
+
+```text
+SplitSum - Friday Dinner
+Generated at: 2026-12-02T13:00:00.000Z (UTC)
+Currency: HKD
+Bills: 1
+Total spending: HKD 300.00
+Recorded settlements: 1
+Total recorded payments: HKD 50.00
+
+Outstanding direct debts:
+Demo B (participant 2) owes Demo A (participant 1): HKD 100.00
+
+Direct debts are not offset or rerouted.
+Recorded payments reduce debts, not total spending.
+Settlements are manually recorded. SplitSum does not transfer money or verify payments.
+```
+
+Generation is read-only and uses one repeatable-read transaction for group access,
+bill totals, settlement totals, and the existing direct-balance calculation.
+Deleted bills are excluded; settlement amounts do not reduce total spending.
+Archived participants' outstanding debts remain visible and are labelled.
+Immutable participant-order labels distinguish duplicate names; whitespace in
+group/participant names is collapsed to keep each label on one line. Empty groups
+show zero totals and no outstanding debts. Amounts use integer-cent aggregates and
+integer formatting; an aggregate outside the safe integer range returns an
+explicit server error rather than a rounded amount.
+
+Summaries expose only group-visible names and financial figures, not account
+emails, private display names, tokens, or invitation details. The backend adds no
+public links, stored summaries, automatic sending, dependencies, or database
+migrations. Once text is shared outside the app, access cannot be revoked;
+it is a dated snapshot and may become stale. No tests were added or run for
+this backend feature.
+
+### Mobile Summary Preview and Sharing
+
+Open **Groups → a group → Preview & share summary** from Bills, Balances, or People.
+The screen fetches the authenticated summary endpoint and validates its group ID,
+HKD currency, UTC timestamp, and non-empty text. It shows selectable, read-only
+backend text without rebuilding totals or debts locally. Sharing/copying uses the
+exact preview, including its generated-at timestamp. Owners and active accepted
+members have the same read access; the backend remains authoritative.
+
+**Share summary** opens the native iOS/Android share sheet after review; no content
+is sent automatically. `share_plus` supplies the platform integration instead of
+custom native channels. iPad sharing anchors the popover to the share button.
+No files, receipt images, public links, or draft records are generated.
+**Copy summary** explicitly writes the preview to the system clipboard and is
+also available on web/desktop, where this UI does not invoke native sharing.
+Clipboard content may remain outside the app after logout.
+
+The preview warns that names/amounts are sensitive, sharing cannot be revoked,
+and snapshots can become outdated. It refreshes on entry, manual refresh, and
+app resume when a share/copy action is not active. Loading or refresh failure
+removes the previous preview and disables sharing/copying rather than offering
+stale data after an access/network error. Platform errors are shown with a manual
+copy option; a dismissed share sheet is not an error and does not imply delivery.
+Sharing/copying blocks repeat taps, navigation, and account shortcuts while active.
+A platform share result is not proof of delivery or payment.
+
+No tests were added or run for this mobile integration. Device share-sheet
+behavior, cancellation, clipboard permissions, and end-to-end access/financial
+flows still require validation before treating Stage 1 as complete.
+
 <details>
 <summary>Authentication and security notes</summary>
 
@@ -643,8 +722,9 @@ need your Mac's reachable LAN address. Native requests do not require CORS.
 
 ## Next Steps and Financial Rules
 
-**Stage 1 next:** add text sharing, then complete financial/access and end-to-end
-testing and polish. Balances and settlements are now connected to mobile.
+**Stage 1 next:** complete financial/access and end-to-end testing and polish,
+including native sharing. Groups, bills, balances/settlements, and summary
+preview/sharing are connected to mobile.
 **Stage 2 later:** receipt-total extraction with user review and manual fallback.
 No payment processing, public profile directory, collaborative editing, or
 currency conversion initially.

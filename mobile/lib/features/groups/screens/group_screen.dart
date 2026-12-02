@@ -13,6 +13,7 @@ import '../../settlements/models/settlement.dart';
 import '../../settlements/screens/record_settlement_screen.dart';
 import '../../settlements/state/settlements_controller.dart';
 import '../../settlements/widgets/balances_panel.dart';
+import '../../summaries/screens/share_summary_screen.dart';
 import '../state/groups_controller.dart';
 import '../widgets/group_people_panel.dart';
 
@@ -123,6 +124,15 @@ class _GroupScreenState extends State<GroupScreen> with WidgetsBindingObserver {
     if (tab == _GroupTab.balances) _settlements!.load();
   }
 
+  Future<void> _shareSummary() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ShareSummaryScreen(groupId: widget.groupId),
+      ),
+    );
+    if (mounted) await _refresh();
+  }
+
   @override
   Widget build(BuildContext context) {
     final bills = _bills!;
@@ -195,6 +205,12 @@ class _GroupScreenState extends State<GroupScreen> with WidgetsBindingObserver {
                   ),
                 ),
                 const SizedBox(height: 20),
+                OutlinedButton.icon(
+                  onPressed: enabled ? _shareSummary : null,
+                  icon: const Icon(Icons.ios_share_outlined),
+                  label: const Text('Preview & share summary'),
+                ),
+                const SizedBox(height: 12),
                 if (_tab == _GroupTab.bills)
                   BillHistory(
                     controller: bills,
