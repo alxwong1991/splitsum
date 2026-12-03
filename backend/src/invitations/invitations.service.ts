@@ -156,6 +156,8 @@ export class InvitationsService {
           },
         },
       });
+      // Retrying acceptance with the same name returns the existing membership;
+      // it must not create another participant or restore an archived one.
       if (invitation.status === InvitationStatus.ACCEPTED) {
         if (invitation.acceptedName !== name) {
           throw new ConflictException(
@@ -190,6 +192,7 @@ export class InvitationsService {
           'This account has already joined this group.',
         );
       }
+      // The locked group allocates a stable position used by split rounding.
       const group = await tx.group.update({
         where: { id: groupId },
         data: { nextParticipantPosition: { increment: 1 } },

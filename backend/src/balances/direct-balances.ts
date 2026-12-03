@@ -15,6 +15,8 @@ export async function calculateDirectBalances(
   db: Prisma.TransactionClient,
   groupId: string,
 ) {
+  // Each ordered debtor/creditor pair stays separate: payments subtract only
+  // from that direct debt, and a payer's own share creates no debt.
   const rows = await db.$queryRaw<BalanceRow[]>`
     SELECT debtor."id" AS "fromId", debtor."name" AS "fromName",
            debtor."archived" AS "fromArchived",
@@ -42,6 +44,7 @@ export async function calculateDirectBalances(
   `;
 
   return rows.map((row) => {
+    // PostgreSQL sums in bigint; reject values that cannot safely enter JSON.
     const amount = BigInt(row.amount);
     if (amount < 0n || amount > BigInt(Number.MAX_SAFE_INTEGER)) {
       throw new InternalServerErrorException(

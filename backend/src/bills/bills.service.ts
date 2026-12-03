@@ -50,6 +50,7 @@ function prepareBill(body: CreateBillDto) {
   ) {
     throw new BadRequestException('Bill date must be a valid calendar date.');
   }
+  // Normalize split selection order so equivalent retries have the same payload.
   return { billDate, participantIds: [...body.participantIds].sort() };
 }
 
@@ -85,6 +86,7 @@ export class BillsService {
       await lockAccountForIdempotency(tx, accountId);
       await lockAccessibleGroup(tx, accountId, normalizedGroupId);
 
+      // Replays return the existing bill; a reused key with different data conflicts.
       const previous = await tx.idempotencyRequest.findUnique({
         where: {
           ownerId_operation_key: {
@@ -121,6 +123,7 @@ export class BillsService {
         return fields;
       }
 
+      // Bill, shares, retry record, and notifications commit or roll back together.
       const shares = await this.calculateShares(tx, normalizedGroupId, body);
       const bill = await tx.bill.create({
         data: {
@@ -281,6 +284,7 @@ export class BillsService {
     version: number,
     expectedVersion: number,
   ) {
+    // Rewriting bills after a settlement could invalidate previously recorded debts.
     if (hasSettlement) {
       throw new ConflictException(
         'Bills cannot be edited or deleted after any settlement has existed in this group.',
@@ -299,6 +303,7 @@ export class BillsService {
     body: CreateBillDto,
     existing?: ExistingParticipants,
   ) {
+    // Validate the payer separately from the split: they need not owe a share.
     const selectedIds = new Set(body.participantIds);
     const requiredIds = [...new Set([body.payerId, ...selectedIds])];
     const participants = await tx.participant.findMany({

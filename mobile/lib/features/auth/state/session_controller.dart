@@ -109,6 +109,7 @@ class SessionController extends ChangeNotifier {
     try {
       return await operation(session.token);
     } on ApiException catch (failure) {
+      // An old request can finish after a new sign-in; do not clear that session.
       if (failure.status == 401 && identical(_session, session)) {
         await _clear(failure.message);
       }

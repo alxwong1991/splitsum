@@ -52,6 +52,8 @@ class ApiClient {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
     }
+    // A write may have committed even if the response is lost, times out, or
+    // cannot be decoded. Callers must not treat those failures as a safe retry.
     final http.Response response;
     try {
       response = await (() async {

@@ -27,6 +27,8 @@ class BillEditorController extends ChangeNotifier {
 
   Future<Bill?> save(BillInput input) async {
     if (busy || needsReload || completed) return null;
+    // After an uncertain create, retry the original payload and key even if a
+    // later retry fails definitively: the first request may already have saved.
     final request = _pending ?? input;
     if (original == null && _pending == null) {
       final random = Random.secure();
@@ -55,6 +57,8 @@ class BillEditorController extends ChangeNotifier {
             'the same request key prevents a duplicate. If leaving, check history before re-entering it.';
       } else {
         _pending = null;
+        // Edits use version checks, not create's idempotency key; reload on
+        // uncertain or stale results rather than issuing another blind edit.
         needsReload =
             failure.outcomeUnknown ||
             failure.status == 404 ||

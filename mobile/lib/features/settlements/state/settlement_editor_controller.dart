@@ -27,6 +27,8 @@ class SettlementEditorController extends ChangeNotifier {
 
   Future<Settlement?> save(int amountCents) async {
     if (busy || completed || needsReload) return null;
+    // Keep the original amount and key after an uncertain response so a retry
+    // cannot record a second payment. This state lasts only while the form is open.
     final amount = _pendingAmount ?? amountCents;
     if (_pendingAmount == null) {
       final random = Random.secure();

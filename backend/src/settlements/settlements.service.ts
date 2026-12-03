@@ -76,6 +76,8 @@ export class SettlementsService {
         });
       }
 
+      // Hold the group lock through debt calculation and write to prevent
+      // concurrent settlements from both spending the same outstanding debt.
       await lockOwnedGroup(tx, ownerId, normalizedGroupId);
       const participantCount = await tx.participant.count({
         where: {
@@ -110,6 +112,7 @@ export class SettlementsService {
         },
         select: settlementSelect,
       });
+      // This permanent flag also protects historical settlements from bill edits.
       await tx.group.update({
         where: { id: normalizedGroupId },
         data: { hasEverHadSettlement: true },

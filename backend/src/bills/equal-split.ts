@@ -53,6 +53,7 @@ export function splitEqually(
     positions.add(participant.position);
   }
 
+  // Stable group positions decide who receives leftover cents, not request order.
   const ordered = [...participants].sort((a, b) => a.position - b.position);
   const baseCents = Math.floor(totalCents / ordered.length);
   const remainderCents = totalCents % ordered.length;

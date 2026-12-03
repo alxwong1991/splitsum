@@ -31,6 +31,7 @@ export class SummariesService {
     accountId: string,
     groupId: string,
   ): Promise<GroupSummaryResponseDto> {
+    // Repeatable read keeps bill totals, payments, and debts in one snapshot.
     return this.prisma.$transaction(
       async (tx) => {
         const group = await tx.group.findFirst({
